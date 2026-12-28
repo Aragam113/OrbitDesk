@@ -1,0 +1,18 @@
+[package]
+name = "orbit-wire"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+orbit-pcvr.workspace = true
+anyhow.workspace = true
+bytes.workspace = true
+if-addrs.workspace = true
+parking_lot.workspace = true
+quinn.workspace = true
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true

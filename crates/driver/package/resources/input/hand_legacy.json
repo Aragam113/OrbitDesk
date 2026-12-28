@@ -1,0 +1,82 @@
+{
+  "controller_type": "orbitdesk_hand",
+  "name": "OrbitDesk · Legacy",
+  "description": "Legacy",
+  "bindings": {
+    "/actions/legacy": {
+      "poses": [
+        {
+          "path": "/user/hand/left/pose/raw",
+          "output": "/actions/legacy/in/Left_Pose"
+        },
+        {
+          "path": "/user/hand/right/pose/raw",
+          "output": "/actions/legacy/in/Right_Pose"
+        }
+      ],
+      "sources": [
+        {
+          "mode": "trigger",
+          "path": "/user/hand/left/input/index_pinch",
+          "inputs": {
+            "click": {
+              "output": "/actions/legacy/in/left_axis1_press"
+            },
+            "pull": {
+              "output": "/actions/legacy/in/left_axis1_value"
+            }
+          }
+        },
+        {
+          "mode": "button",
+          "path": "/user/hand/left/input/grip",
+          "inputs": {
+            "click": {
+              "output": "/actions/legacy/in/left_grip_press"
+            }
+          }
+        },
+        {
+          "mode": "button",
+          "path": "/user/hand/left/input/ring_pinch",
+          "inputs": {
+            "click": {
+              "output": "/actions/legacy/in/left_applicationmenu_press"
+            }
+          }
+        },
+        {
+          "mode": "trigger",
+          "path": "/user/hand/right/input/index_pinch",
+          "inputs": {
+            "click": {
+              "output": "/actions/legacy/in/right_axis1_press"
+            },
+            "pull": {
+              "output": "/actions/legacy/in/right_axis1_value"
+            }
+          }
+        },
+        {
+          "mode": "button",
+          "path": "/user/hand/right/input/grip",
+          "inputs": {
+            "click": {
+              "output": "/actions/legacy/in/right_grip_press"
+            }
+          }
+        },
+        {
+          "mode": "button",
+          "path": "/user/hand/right/input/ring_pinch",
+          "inputs": {
+            "click": {
+              "output": "/actions/legacy/in/right_applicationmenu_press"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "options": {}
+}

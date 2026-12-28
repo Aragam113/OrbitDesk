@@ -1,0 +1,6 @@
+{
+    "driver_orbitdesk": {
+        "enable": true,
+        "loadPriority": 1
+    }
+}

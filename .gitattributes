@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.png binary
+crates/driver/sdk/* -text -whitespace linguist-vendored
+crates/host/sdk/* -text -whitespace linguist-vendored
+docs/THIRD-PARTY.txt -text whitespace=cr-at-eol linguist-vendored

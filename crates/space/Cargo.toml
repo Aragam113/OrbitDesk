@@ -1,0 +1,10 @@
+[package]
+name = "orbit-space"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+glam.workspace = true
+orbit-wire.workspace = true
+serde.workspace = true

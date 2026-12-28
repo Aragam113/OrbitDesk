@@ -1,0 +1,127 @@
+{
+  "to_controller_type": "orbitdesk_hand",
+  "layouts": [
+    {
+      "priority": 90,
+      "from_controller_type": "hand_interaction_ext",
+      "simulate_controller_type": false,
+      "simulate_render_model": false,
+      "simulate_HMD": false,
+      "autoremappings": [
+        {
+          "from": "/user/hand/right/input/pinch_ext",
+          "to": "/user/hand/right/input/index_pinch"
+        },
+        {
+          "from": "/user/hand/right/input/aim_activate_ext",
+          "to": "/user/hand/right/input/index_pinch"
+        },
+        {
+          "from": "/user/hand/right/input/grasp_ext",
+          "to": "/user/hand/right/input/grip"
+        }
+      ]
+    },
+    {
+      "priority": 80,
+      "from_controller_type": "oculus_touch",
+      "simulate_controller_type": false,
+      "simulate_render_model": false,
+      "simulate_HMD": false,
+      "autoremappings": [
+        {
+          "from": "/user/hand/right/input/trigger",
+          "to": "/user/hand/right/input/index_pinch"
+        },
+        {
+          "from": "/user/hand/right/input/grip",
+          "to": "/user/hand/right/input/grip"
+        },
+        {
+          "from": "/user/hand/right/input/b",
+          "to": "/user/hand/right/input/pinky_pinch"
+        },
+        {
+          "from": "/user/hand/right/input/a",
+          "to": "/user/hand/right/input/ring_pinch"
+        }
+      ]
+    },
+    {
+      "priority": 70,
+      "from_controller_type": "knuckles",
+      "simulate_controller_type": false,
+      "simulate_render_model": false,
+      "simulate_HMD": false,
+      "autoremappings": [
+        {
+          "from": "/user/hand/right/input/trigger",
+          "to": "/user/hand/right/input/index_pinch"
+        },
+        {
+          "from": "/user/hand/right/input/grip",
+          "to": "/user/hand/right/input/grip"
+        },
+        {
+          "from": "/user/hand/right/input/b",
+          "to": "/user/hand/right/input/pinky_pinch"
+        },
+        {
+          "from": "/user/hand/right/input/a",
+          "to": "/user/hand/right/input/ring_pinch"
+        }
+      ]
+    },
+    {
+      "priority": 60,
+      "from_controller_type": "khr_generic_controller",
+      "simulate_controller_type": false,
+      "simulate_render_model": false,
+      "simulate_HMD": false,
+      "autoremappings": [
+        {
+          "from": "/user/hand/right/input/trigger",
+          "to": "/user/hand/right/input/index_pinch"
+        },
+        {
+          "from": "/user/hand/right/input/grip",
+          "to": "/user/hand/right/input/grip"
+        }
+      ]
+    },
+    {
+      "priority": 50,
+      "from_controller_type": "khr_simple_controller",
+      "simulate_controller_type": false,
+      "simulate_render_model": false,
+      "simulate_HMD": false,
+      "autoremappings": [
+        {
+          "from": "/user/hand/right/input/select",
+          "to": "/user/hand/right/input/index_pinch"
+        },
+        {
+          "from": "/user/hand/right/input/menu",
+          "to": "/user/hand/right/input/pinky_pinch"
+        }
+      ]
+    },
+    {
+      "priority": 40,
+      "from_controller_type": "vive_controller",
+      "simulate_controller_type": false,
+      "simulate_render_model": false,
+      "simulate_HMD": false,
+      "autoremappings": [
+        {
+          "from": "/user/hand/right/input/trigger",
+          "to": "/user/hand/right/input/index_pinch"
+        },
+        {
+          "from": "/user/hand/right/input/grip",
+          "to": "/user/hand/right/input/grip"
+        }
+      ]
+    }
+  ]
+}

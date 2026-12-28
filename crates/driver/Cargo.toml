@@ -1,0 +1,15 @@
+[package]
+name = "orbit-driver"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lib]
+name = "driver_orbitdesk"
+crate-type = ["cdylib", "rlib"]
+
+[build-dependencies]
+cc.workspace = true
+
+[dependencies]
+orbit-pcvr.workspace = true

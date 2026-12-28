@@ -1,0 +1,47 @@
+name: "Bug report / Ошибка"
+description: "Report a reproducible problem in OrbitDesk. Можно по-русски."
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security issues, follow [SECURITY.md](https://github.com/Aragam113/OrbitDesk/blob/main/SECURITY.md).
+        Remove pairing codes, addresses, identifiers and private content. Не публикуй личные данные и полные журналы.
+  - type: dropdown
+    id: mode
+    attributes:
+      label: "Mode / Режим"
+      options:
+        - "Setup or pairing / Установка или подключение"
+        - "Desktop or XR / Рабочий стол или XR"
+        - "SteamVR"
+        - "Touch or hands / Контроллеры или руки"
+        - "Quest Cast"
+        - "Audio or microphone / Звук или микрофон"
+        - "Build or documentation / Сборка или инструкции"
+        - "Other / Другое"
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: "Versions and devices / Версии и устройства"
+      description: "OrbitDesk on PC and Quest, Windows build, GPU and driver, Quest model and Horizon OS."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps to reproduce / Шаги для повторения"
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: "Expected and actual result / Ожидание и результат"
+    validations:
+      required: true
+  - type: textarea
+    id: observations
+    attributes:
+      label: "Optional measurements / Дополнительные наблюдения"
+      description: "Codec, receive rate, decoder FPS or hand indicators. Без полных логов и снимков личного экрана."

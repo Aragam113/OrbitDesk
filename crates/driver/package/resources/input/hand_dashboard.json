@@ -1,0 +1,93 @@
+{
+  "controller_type": "orbitdesk_hand",
+  "name": "OrbitDesk · SteamVR Dashboard",
+  "description": "SteamVR Dashboard",
+  "bindings": {
+    "/actions/lasermouse": {
+      "poses": [
+        {
+          "path": "/user/hand/left/pose/tip",
+          "output": "/actions/lasermouse/in/Pointer"
+        },
+        {
+          "path": "/user/hand/right/pose/tip",
+          "output": "/actions/lasermouse/in/Pointer"
+        }
+      ],
+      "sources": [
+        {
+          "mode": "button",
+          "path": "/user/hand/left/input/index_pinch",
+          "inputs": {
+            "click": {
+              "output": "/actions/lasermouse/in/leftclick"
+            }
+          }
+        },
+        {
+          "mode": "button",
+          "path": "/user/hand/left/input/middle_pinch",
+          "inputs": {
+            "click": {
+              "output": "/actions/lasermouse/in/rightclick"
+            }
+          }
+        },
+        {
+          "mode": "button",
+          "path": "/user/hand/right/input/index_pinch",
+          "inputs": {
+            "click": {
+              "output": "/actions/lasermouse/in/leftclick"
+            }
+          }
+        },
+        {
+          "mode": "button",
+          "path": "/user/hand/right/input/middle_pinch",
+          "inputs": {
+            "click": {
+              "output": "/actions/lasermouse/in/rightclick"
+            }
+          }
+        }
+      ]
+    },
+    "/actions/lasermouse_secondary": {
+      "sources": [
+        {
+          "mode": "button",
+          "path": "/user/hand/left/input/index_pinch",
+          "inputs": {
+            "click": {
+              "output": "/actions/lasermouse_secondary/in/switchlaserhand"
+            }
+          }
+        },
+        {
+          "mode": "button",
+          "path": "/user/hand/right/input/index_pinch",
+          "inputs": {
+            "click": {
+              "output": "/actions/lasermouse_secondary/in/switchlaserhand"
+            }
+          }
+        }
+      ]
+    },
+    "/actions/system": {
+      "sources": [
+        {
+          "mode": "button",
+          "path": "/user/hand/left/input/system",
+          "inputs": {
+            "click": {
+              "output": "/actions/system/in/ToggleDashboard"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "options": {}
+}

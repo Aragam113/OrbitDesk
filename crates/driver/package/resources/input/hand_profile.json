@@ -1,0 +1,137 @@
+{
+  "jsonid": "input_profile",
+  "controller_type": "orbitdesk_hand",
+  "device_class": "TrackedDeviceClass_Controller",
+  "resource_root": "orbitdesk",
+  "driver_name": "orbitdesk",
+  "hand_priority": -1,
+  "input_bindingui_mode": "controller_handed",
+  "input_bindingui_left": {
+    "image": "{vrlink}/icons/handtracking_left.svg"
+  },
+  "input_bindingui_right": {
+    "image": "{vrlink}/icons/handtracking_right.svg"
+  },
+  "legacy_binding": "{orbitdesk}/input/hand_legacy.json",
+  "remapping": "{orbitdesk}/input/hand_remap.json",
+  "input_source": {
+    "/input/index_pinch": {
+      "type": "trigger",
+      "value": true,
+      "binding_image_point": [
+        15,
+        24
+      ],
+      "order": 1
+    },
+    "/input/middle_pinch": {
+      "type": "trigger",
+      "value": true,
+      "binding_image_point": [
+        32,
+        11
+      ],
+      "order": 2
+    },
+    "/input/ring_pinch": {
+      "type": "trigger",
+      "value": true,
+      "binding_image_point": [
+        49,
+        12
+      ],
+      "order": 3
+    },
+    "/input/pinky_pinch": {
+      "type": "trigger",
+      "value": true,
+      "binding_image_point": [
+        64,
+        23
+      ],
+      "order": 4
+    },
+    "/input/grip": {
+      "type": "trigger",
+      "value": true,
+      "binding_image_point": [
+        49,
+        54
+      ],
+      "order": 5
+    },
+    "/input/index_point": {
+      "type": "trigger",
+      "touch": true,
+      "binding_image_point": [
+        26,
+        30
+      ]
+    },
+    "/input/system": {
+      "type": "button",
+      "click": true,
+      "side": "left",
+      "binding_image_point": [
+        70,
+        44
+      ]
+    },
+    "/input/skeleton/left": {
+      "type": "skeleton",
+      "side": "left",
+      "skeleton": "/skeleton/hand/left",
+      "binding_image_point": [
+        31,
+        62
+      ]
+    },
+    "/input/skeleton/right": {
+      "type": "skeleton",
+      "side": "right",
+      "skeleton": "/skeleton/hand/right",
+      "binding_image_point": [
+        31,
+        62
+      ]
+    },
+    "/pose/raw": {
+      "type": "pose",
+      "binding_image_point": [
+        10,
+        85
+      ]
+    },
+    "/pose/grip": {
+      "type": "pose",
+      "binding_image_point": [
+        22,
+        85
+      ]
+    },
+    "/pose/tip": {
+      "type": "pose",
+      "binding_image_point": [
+        34,
+        85
+      ]
+    },
+    "/output/haptic": {
+      "type": "vibration",
+      "binding_image_point": [
+        66,
+        84
+      ]
+    }
+  },
+  "default_bindings": [
+    {
+      "app_key": "openvr.component.vrcompositor",
+      "binding_url": "hand_dashboard.json"
+    },
+    {
+      "app_key": "steam.app.2701700",
+      "binding_url": "hand_maestro.json"
+    }
+  ]
+}

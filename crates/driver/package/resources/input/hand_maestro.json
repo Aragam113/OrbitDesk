@@ -1,0 +1,105 @@
+{
+  "controller_type": "orbitdesk_hand",
+  "name": "OrbitDesk · Maestro · Hands",
+  "description": "Maestro · Hands",
+  "bindings": {
+    "/actions/main": {
+      "poses": [
+        {
+          "path": "/user/hand/left/pose/raw",
+          "output": "/actions/main/in/controllerleft"
+        },
+        {
+          "path": "/user/hand/right/pose/raw",
+          "output": "/actions/main/in/controllerright"
+        }
+      ],
+      "skeleton": [
+        {
+          "path": "/user/hand/left/input/skeleton/left",
+          "output": "/actions/main/in/skeletonleft"
+        },
+        {
+          "path": "/user/hand/right/input/skeleton/right",
+          "output": "/actions/main/in/skeletonright"
+        }
+      ],
+      "haptics": [
+        {
+          "path": "/user/hand/left/output/haptic",
+          "output": "/actions/main/out/vibrateleft"
+        },
+        {
+          "path": "/user/hand/right/output/haptic",
+          "output": "/actions/main/out/vibrateright"
+        }
+      ],
+      "sources": [
+        {
+          "mode": "button",
+          "path": "/user/hand/left/input/index_pinch",
+          "inputs": {
+            "click": {
+              "output": "/actions/main/in/JJHMD_Left_Trigger"
+            }
+          }
+        },
+        {
+          "mode": "button",
+          "path": "/user/hand/left/input/grip",
+          "inputs": {
+            "click": {
+              "output": "/actions/main/in/JJHMD_Left_Grip"
+            }
+          }
+        },
+        {
+          "mode": "button",
+          "path": "/user/hand/left/input/ring_pinch",
+          "inputs": {
+            "click": {
+              "output": "/actions/main/in/JJHMD_Left_X"
+            }
+          }
+        },
+        {
+          "mode": "button",
+          "path": "/user/hand/right/input/index_pinch",
+          "inputs": {
+            "click": {
+              "output": "/actions/main/in/JJHMD_Right_Trigger"
+            }
+          }
+        },
+        {
+          "mode": "button",
+          "path": "/user/hand/right/input/grip",
+          "inputs": {
+            "click": {
+              "output": "/actions/main/in/JJHMD_Right_Grip"
+            }
+          }
+        },
+        {
+          "mode": "button",
+          "path": "/user/hand/right/input/ring_pinch",
+          "inputs": {
+            "click": {
+              "output": "/actions/main/in/JJHMD_Right_A"
+            }
+          }
+        },
+        {
+          "mode": "button",
+          "path": "/user/hand/right/input/pinky_pinch",
+          "inputs": {
+            "click": {
+              "output": "/actions/main/in/JJHMD_Right_B"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "options": {}
+}

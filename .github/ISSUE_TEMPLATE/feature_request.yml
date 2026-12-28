@@ -1,0 +1,17 @@
+name: "Feature request / Предложение"
+description: "Describe something you want to do with OrbitDesk. Можно по-русски."
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: "What do you want to do? / Что хочется сделать?"
+      description: "Which mode and device are involved? What is difficult today?"
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: "How should it work? / Как это должно работать?"
+      description: "Describe the expected interaction and how you would check the result."
+    validations:
+      required: true

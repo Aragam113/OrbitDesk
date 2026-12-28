@@ -1,0 +1,59 @@
+[package]
+name = "orbit-quest"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lib]
+name = "orbit_quest"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+stream-lab = []
+
+[[example]]
+name = "stream_lab"
+required-features = ["stream-lab"]
+
+[[example]]
+name = "hand_lab"
+required-features = ["stream-lab"]
+
+[dependencies]
+orbit-pcvr.workspace = true
+anyhow.workspace = true
+bytes.workspace = true
+glam.workspace = true
+egui.workspace = true
+log.workspace = true
+orbit-wire.workspace = true
+orbit-space.workspace = true
+parking_lot.workspace = true
+quinn.workspace = true
+serde_json.workspace = true
+serde.workspace = true
+tokio.workspace = true
+jpeg-encoder = "0.6"
+
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "0.6", features = ["native-activity"] }
+android_logger = "0.15"
+ndk = { version="0.9", features=["media","audio","api-level-29"] }
+jni = "0.21"
+openxr = "0.23.0"
+glow = "0.16"
+egui_glow = "0.33.3"
+khronos-egl = {version="6", features=["static","no-pkg-config"]}
+
+[target.'cfg(windows)'.dev-dependencies]
+glow = "0.16"
+egui_glow = "0.33.3"
+khronos-egl = { version = "6", features = ["dynamic"] }
+libloading = "0.8"
+
+[dev-dependencies]
+png = "0.18"
+
+[target.'cfg(not(target_os = "android"))'.dev-dependencies]
+openh264 = "0.9.10"
+zune-jpeg = { version = "0.5", default-features = false, features = ["std"] }

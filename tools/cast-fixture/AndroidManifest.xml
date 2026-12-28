@@ -1,0 +1,3 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.orbitdesk.fixture">
+<uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34"/>
+<application android:allowAudioPlaybackCapture="true" android:label="Cast Test"><activity android:name=".Pattern" android:exported="true" android:screenOrientation="landscape" /></application></manifest>

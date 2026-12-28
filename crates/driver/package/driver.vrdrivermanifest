@@ -1,0 +1,8 @@
+{
+    "name": "orbitdesk",
+    "directory": "",
+    "alwaysActivate": false,
+    "resourceOnly": false,
+    "showEnableInSettings": true,
+    "hmd_presence": ["*.*"]
+}
