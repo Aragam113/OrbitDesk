@@ -1,14 +1,18 @@
-# OrbitDesk для Windows и Meta Quest
+# OrbitDesk для Meta Quest
 
-[English](README.md) · [Скачать комплект Windows + Quest](https://github.com/Aragam113/OrbitDesk/releases/download/v0.6.4/OrbitDesk-0.6.4-Windows.zip) · [Только APK](https://github.com/Aragam113/OrbitDesk/releases/download/v0.6.4/OrbitDesk-Quest.apk) · [Все файлы релиза](https://github.com/Aragam113/OrbitDesk/releases/tag/v0.6.4)
+**[English](README.md)** · [Установка](#установка-с-нуля) · [Мониторы](#работа-за-мониторами) · [SteamVR](#игры-steamvr) · [Quest Cast и Discord](#автономные-игры-quest-и-discord) · [Сборка](docs/BUILD.md#сборка-на-русском)
 
-**Версия 0.6.4, сборка 20.** Один лаунчер на Windows и одно приложение на Quest. По домашней сети можно вывести в шлем до трёх мониторов или окон, перейти в SteamVR и вернуться к работе. В фоновом режиме можно показывать на ПК автономную игру Quest и разговаривать в Discord через микрофон шлема.
+OrbitDesk — бесплатный **виртуальный рабочий стол для Meta Quest 3** с открытым исходным кодом. Размести в шлеме до трёх мониторов или окон Windows и переключайся на игры SteamVR по Wi-Fi. Во время автономной игры на Quest можно показывать экран на ПК и разговаривать в Discord через микрофон шлема.
+
+**[Скачать для Windows и Quest](https://github.com/Aragam113/OrbitDesk/releases/download/v0.6.4/OrbitDesk-0.6.4-Windows.zip)** · [Только APK](https://github.com/Aragam113/OrbitDesk/releases/download/v0.6.4/OrbitDesk-Quest.apk) · [Описание и контрольные суммы](https://github.com/Aragam113/OrbitDesk/releases/tag/v0.6.4)
+
+**0.6.4, сборка 20** · Windows x64 · Horizon OS v69 и новее · Для игр SteamVR нужна NVIDIA с NVENC
 
 ![Тренировочная комната с тремя экранами](docs/preview/scene.png)
 
-Это первая открытая тестовая версия. Проверяли на Quest 3 и Windows x64. Интерфейс на русском. Подписка и аккаунт OrbitDesk не нужны.
+В ZIP уже есть лаунчер, драйвер SteamVR и APK для шлема. Для рабочего стола хватит встроенного кодировщика OpenH264. Эту тестовую версию проверяли на Quest 3. Интерфейс на русском, подписка и аккаунт OrbitDesk не нужны.
 
-Для общего меню нужен Horizon OS v69 или новее. Если Windows сообщает об отсутствии VCRUNTIME140 или MSVCP140, установи [Microsoft Visual C++ Redistributable для x64](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170).
+Если Windows сообщает об отсутствии VCRUNTIME140 или MSVCP140, установи [Microsoft Visual C++ Redistributable для x64](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170).
 
 ## Установка с нуля
 

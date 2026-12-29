@@ -1,14 +1,18 @@
-# OrbitDesk
+# OrbitDesk for Meta Quest
 
-**[По-русски — скачать и установить](README.ru.md)** · [Windows + Quest](https://github.com/Aragam113/OrbitDesk/releases/download/v0.6.4/OrbitDesk-0.6.4-Windows.zip) · [Quest APK](https://github.com/Aragam113/OrbitDesk/releases/download/v0.6.4/OrbitDesk-Quest.apk) · [Release notes](https://github.com/Aragam113/OrbitDesk/releases/tag/v0.6.4)
+**[По-русски](README.ru.md)** · [Setup](#first-connection) · [Desktop](#desktop-and-xr) · [SteamVR](#steamvr-and-hand-tracking) · [Quest Cast](#quest-cast-and-discord) · [Build](docs/BUILD.md)
 
-Stream your Windows desktop or SteamVR to a Meta Quest over local Wi-Fi. Switch direction to show a standalone Quest game on the PC, or keep listening to PC audio while playing on the headset.
+OrbitDesk is a free, open-source **virtual desktop and wireless PC VR** app for Meta Quest 3. Arrange up to three Windows screens in VR, then switch to a SteamVR game over local Wi-Fi. Playing a standalone Quest game? Cast it to your PC or stay on Discord with the headset microphone.
+
+**[Download Windows + Quest](https://github.com/Aragam113/OrbitDesk/releases/download/v0.6.4/OrbitDesk-0.6.4-Windows.zip)** · [APK only](https://github.com/Aragam113/OrbitDesk/releases/download/v0.6.4/OrbitDesk-Quest.apk) · [Release notes and checksums](https://github.com/Aragam113/OrbitDesk/releases/tag/v0.6.4)
+
+**0.6.4 preview** · Windows x64 · Horizon OS v69+ · SteamVR streaming requires NVIDIA NVENC
 
 ![An OrbitDesk training room with three curved panels and a floating control bar](docs/preview/scene.png)
 
-**0.6.4 · public preview · Windows x64 · tested on Quest 3**
+## What works on your PC?
 
-The interface is in Russian. This guide includes the labels you will see. OrbitDesk uses Rust, OpenXR on Quest and an OpenVR driver for SteamVR. It has no cloud account or subscription.
+The Windows ZIP includes the launcher, SteamVR driver and matching Quest APK. OrbitDesk needs no subscription or cloud account. The interface is in Russian. This guide includes the exact button labels.
 
 | What you want to do | What you need |
 |---|---|
@@ -17,7 +21,7 @@ The interface is in Russian. This guide includes the labels you will see. OrbitD
 | Show a standalone Quest game on Windows | The **Quest Cast** tab and screen capture consent on the headset. Some apps block capture. |
 | Listen to the PC in the background or use the Quest microphone for voice chat | Windows build 20348 or later for PC audio. The microphone route needs [VB-CABLE](https://vb-audio.com/Cable/) on Windows. |
 
-Use Horizon OS v69 or newer for the combined Quest menu. If Windows reports a missing VCRUNTIME140 or MSVCP140 DLL, install the [Microsoft Visual C++ Redistributable for x64](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170).
+This preview was tested on Quest 3. If Windows reports a missing VCRUNTIME140 or MSVCP140 DLL, install the [Microsoft Visual C++ Redistributable for x64](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170).
 
 ## First connection
 
@@ -44,11 +48,23 @@ For the standalone APK, use the actual path to your downloaded file. Keep the ex
 
 ## In the headset
 
-- **Move a panel** by dragging its bottom handle. Pull a corner to resize. Press **B/Y** or pinch your little finger to open the desktop menu. **В XR** shows your room when passthrough is available.
+### Desktop and XR
+
+Drag the bottom handle to move a virtual monitor. Pull a corner to resize it. Press **B/Y** or pinch your thumb and little finger together to open the desktop menu. **Столы** saves three layouts. **В XR** shows your room when passthrough is available.
+
+### SteamVR and hand tracking
+
 - **Enter SteamVR** after registering the driver once in **SteamVR → Добавить драйвер** on Windows. Close SteamVR before the first connection. Select **SteamVR** under a monitor. Hold the left Menu button for one second to return. The standalone **Только SteamVR** mode returns to discovery.
 - **Play without Touch** by enabling hand tracking in Quest, then **B/Y → Параметры → Только руки** (Hands only) before switching to SteamVR. Pinch index for trigger and middle for grip. Optional Wide Motion uses a separate permission. Estimated hands can lag, and fingers outside camera view cannot be measured.
-- **Cast games or listen to the PC** with **Quest Cast** on Windows and **Фоновый режим** (Background mode) on Quest. Choose **Показ игры** for video or **Только звук ПК** for audio only. Enable **Звук ПК в Quest** on Windows for return audio. Select the microphone separately, press **Запустить фон**, then **Свернуть и играть**. Select **CABLE Output** as your chat input if using the mic.
-- **Stop sharing** with **Ctrl + Alt + End** or **Остановить всё** on Windows. Stop the foreground service from the Quest panel or notification. Switching to another game can leave background capture running.
+
+### Quest Cast and Discord
+
+1. Open **Quest Cast** on Windows and **Фоновый режим** (Background mode) on Quest.
+2. Choose **Показ игры** to mirror the headset screen on your PC, or **Только звук ПК** to hear PC audio without sharing your screen. Enable **Звук ПК в Quest** on Windows for return audio.
+3. For voice chat, select **Микрофон Quest для Discord** before connecting and set the input in Discord to **CABLE Output**. The microphone is optional.
+4. Press **Запустить фон**, approve the selected permissions, then **Свернуть и играть** to play a standalone game.
+
+**Stop sharing** with **Ctrl + Alt + End** or **Остановить всё** on Windows. Stop the foreground service from the Quest panel or notification. Switching to another game can leave background capture running.
 
 ## Troubleshooting
 
@@ -61,6 +77,8 @@ For the standalone APK, use the actual path to your downloaded file. Keep the ex
 | Moving or removing OrbitDesk | End the session and close SteamVR. In the old launcher choose **SteamVR → Снять регистрацию OrbitDesk в SteamVR** before moving its folder. Re-register from the new location if needed. |
 
 ## Build and contribute
+
+OrbitDesk uses Rust, OpenXR on Quest and an OpenVR driver for SteamVR. The PC host runs on Windows x64.
 
 [Build from source](docs/BUILD.md) · [Checks and manual tests](docs/TESTING.md) · [Contributing](CONTRIBUTING.md) · [Security and privacy](SECURITY.md) · [Changes](CHANGELOG.md)
 
