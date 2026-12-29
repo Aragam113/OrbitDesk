@@ -1,3 +1,5 @@
+use orbit_wire::language::tr;
+use orbit_wire::trf;
 mod actions;
 mod decode;
 #[cfg(feature = "stream-lab")]
@@ -172,7 +174,10 @@ fn run(app: AndroidApp, rt: tokio::runtime::Handle) -> Result<()> {
     let available = entry.enumerate_extensions()?;
     ensure!(
         available.khr_android_create_instance && available.khr_opengl_es_enable,
-        "Нет поддержки Android GLES OpenXR"
+        tr(
+            "Android GLES OpenXR is unsupported",
+            "Нет поддержки Android GLES OpenXR"
+        )
     );
     let mut ext = xr::ExtensionSet::default();
     ext.khr_android_create_instance = true;
@@ -236,7 +241,10 @@ fn run(app: AndroidApp, rt: tokio::runtime::Handle) -> Result<()> {
         session.create_reference_space(xr::ReferenceSpaceType::VIEW, xr::Posef::IDENTITY)?;
     let mut pc = pcvr::Stream::default();
     let config = instance.enumerate_view_configuration_views(system, STEREO)?;
-    ensure!(config.len() == 2, "Требуется стереорежим");
+    ensure!(
+        config.len() == 2,
+        tr("Stereo mode required", "Требуется стереорежим")
+    );
     let w = config
         .iter()
         .map(|c| {
@@ -259,7 +267,7 @@ fn run(app: AndroidApp, rt: tokio::runtime::Handle) -> Result<()> {
     let format = [glow::SRGB8_ALPHA8, glow::RGBA8]
         .into_iter()
         .find(|f| formats.contains(f))
-        .context("Нет RGBA8")?;
+        .context(tr("RGBA8 unavailable", "Нет RGBA8"))?;
     let mut eyes = [
         Eye::new(&session, w, h, format)?,
         Eye::new(&session, w, h, format)?,
@@ -299,6 +307,7 @@ fn run(app: AndroidApp, rt: tokio::runtime::Handle) -> Result<()> {
     let start = Instant::now();
     let mut last = start;
     let mut next_cast_check = start;
+    let mut was_focused = false;
     let mut exiting = false;
     'session: loop {
         activity.poll(
@@ -344,6 +353,12 @@ fn run(app: AndroidApp, rt: tokio::runtime::Handle) -> Result<()> {
             }
         }
         let focused = focus && activity.resumed && activity.window;
+        // The separate Android panel may have changed language while in front.
+        // Never poll storage in the per-frame rendering path.
+        if focused && !was_focused {
+            room.refresh_language();
+        }
+        was_focused = focused;
         if !focused {
             room.paused(true);
             natural.reset();
@@ -370,7 +385,8 @@ fn run(app: AndroidApp, rt: tokio::runtime::Handle) -> Result<()> {
         if std::mem::take(&mut room.show_cast) && focused && !exiting {
             // Borrow the NativeActivity's global reference only until Destroy.
             let vr = unsafe { jni::objects::JObject::from_raw(app.activity_as_ptr().cast()) };
-            if let Err(e) = attached.call_method(&vr, "openCast", "()V", &[]) {
+            let russian = jni::objects::JValue::Bool(orbit_wire::language::russian().into());
+            if let Err(e) = attached.call_method(&vr, "openCast", "(Z)V", &[russian]) {
                 let _ = attached.exception_clear();
                 log::warn!("Cannot open the Cast panel: {e}");
             }
@@ -462,7 +478,7 @@ fn run(app: AndroidApp, rt: tokio::runtime::Handle) -> Result<()> {
                     ) {
                         Ok(video) => videos.push(video),
                         Err(e) => {
-                            let msg = format!("Создание экрана: {e}");
+                            let msg = trf!("Creating screen • {e}", "Создание экрана: {e}");
                             room.net.fail(msg);
                             break;
                         }
@@ -548,7 +564,7 @@ fn run(app: AndroidApp, rt: tokio::runtime::Handle) -> Result<()> {
                     mixed = Some(m);
                     log::info!("Passthrough enabled");
                 }
-                Err(e) => room.disable_xr(format!("XR недоступен • {e}")),
+                Err(e) => room.disable_xr(trf!("XR unavailable • {e}", "XR недоступен • {e}")),
             }
         } else if !room.xr_enabled {
             mixed.take();
@@ -644,7 +660,7 @@ fn run(app: AndroidApp, rt: tokio::runtime::Handle) -> Result<()> {
                 room.stream.layer_error = true;
                 log::warn!("Runtime rejected HD, falling back to projection: {e}");
             } else if mixed.is_some() {
-                room.disable_xr(format!("XR остановлен • {e}"));
+                room.disable_xr(trf!("XR stopped • {e}", "XR остановлен • {e}"));
                 mixed.take();
             } else {
                 return Err(e.into());

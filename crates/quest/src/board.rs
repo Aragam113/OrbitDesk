@@ -4,6 +4,8 @@ use egui::{
     Align2, Color32 as Color, Context, FontId, FullOutput, Painter, Pos2, Rect, Stroke, StrokeKind,
     pos2, vec2,
 };
+use orbit_wire::language::tr;
+use orbit_wire::trf;
 use orbit_wire::{Button, Input, Key, Panel, Session};
 
 pub const WIDTH: u32 = 1280;
@@ -33,16 +35,24 @@ pub struct Practice {
     edited: bool,
 }
 impl Practice {
+    pub fn names() -> [&'static str; 3] {
+        [
+            tr("Aim", "Прицел"),
+            tr("Position", "Положение"),
+            tr("Text", "Текст"),
+        ]
+    }
     pub fn session() -> Session {
         Session {
             mode_epoch: None,
             pcvr: false,
-            panels: ["Прицел", "Положение", "Текст"]
+            panels: Self::names()
                 .into_iter()
                 .enumerate()
                 .map(|(i, name)| Panel {
                     id: i as u8,
                     label: name.into(),
+                    monitor: None,
                     width: WIDTH as u16,
                     height: HEIGHT as u16,
                     fps: 30,
@@ -193,22 +203,22 @@ impl Card {
                 p.circle_stroke(center,75.,Stroke::new(3_f32,accent));
                 for x in [-14.,14.]{p.rect_filled(Rect::from_center_size(center+vec2(x,0.),vec2(12.,56.)),5.,accent);}
                 for (y,text,font,color) in [
-                    (79.,format!("OrbitDesk    /    Экран {}",panel+1),32.,accent),
+                    (79.,trf!("OrbitDesk    /    Screen {}", "OrbitDesk    /    Экран {}",panel+1),32.,accent),
                     (359.,issue.title().to_string(),49.,ICE),
                     (445.,issue.hint().to_string(),31.,SUB),
-                    (599.,"Меню и остальные экраны доступны".to_string(),27.,SUB)
+                    (599.,tr("The menu and other screens are available", "Меню и остальные экраны доступны").to_string(),27.,SUB)
                 ] { p.text(pos2(640.,y),Align2::CENTER_CENTER,text,FontId::proportional(font),color); }
                 return;
             }
             let (accent,title,number)=match self{
                 Card::Interrupted{..}=>return,
-                Card::Aim{..}=>(MINT,"Поймайте мишень","01"),
-                Card::Arrange{..}=>(BLUE,"Настройте пространство","02"),
-                Card::Typing{..}=>(ORANGE,"Проверьте клавиатуру","03"),
+                Card::Aim{..}=>(MINT,tr("Hit the target", "Поймайте мишень"),"01"),
+                Card::Arrange{..}=>(BLUE,tr("Arrange your space", "Настройте пространство"),"02"),
+                Card::Typing{..}=>(ORANGE,tr("Try the keyboard", "Проверьте клавиатуру"),"03"),
             };
             p.circle_stroke(pos2(73.,59.),19.,Stroke::new(5_f32,accent));
             p.circle_filled(pos2(87.,45.),7.,ORANGE);
-            label(p,112.,58.,"OrbitDesk    /    Тренировка",26.,accent);
+            label(p,112.,58.,tr("OrbitDesk    /    Practice", "OrbitDesk    /    Тренировка"),26.,accent);
             label(p,1085.,58.,format!("{number}   /   03"),24.,SUB);
             label(p,54.,125.,title,44.,ICE);
             match self{
@@ -224,19 +234,19 @@ impl Card {
                     p.circle_stroke(pt,34.,Stroke::new(3_f32,MINT));
                     p.circle_filled(pt,13.,ORANGE);
                     tile(p,837.,175.,388.,388.);
-                    label(p,872.,231.,"Попадания",26.,SUB);
+                    label(p,872.,231.,tr("Hits", "Попадания"),26.,SUB);
                     label(p,872.,301.,format!("{}  /  5",(*hits).min(5)),54.,MINT);
-                    for(idx,(done,text))in [(*hits>=5,"Пять точных кликов"),(*secondary,"Правая кнопка"),(*scrolled,"Прокрутка")].into_iter().enumerate(){
+                    for(idx,(done,text))in [(*hits>=5,tr("Five precise clicks", "Пять точных кликов")),(*secondary,tr("Right-click", "Правая кнопка")),(*scrolled,tr("Scroll", "Прокрутка"))].into_iter().enumerate(){
                         check(p,885.,386.+idx as f32*59.,done,text);
                     }
-                    label(p,55.,612.,if *hits>=5 && *secondary && *scrolled{"Готово! На соседних экранах можно настроить положение и проверить ввод."}else{"Курок или щипок для клика. Справа показан прогресс."},27.,ICE);
+                    label(p,55.,612.,if *hits>=5 && *secondary && *scrolled{tr("Nice work! Try moving a panel and typing on the other screens.", "Готово! На соседних экранах можно настроить положение и проверить ввод.")}else{tr("Press the trigger or pinch to click. Watch your progress on the right.", "Курок или щипок для клика. Справа показан прогресс.")},27.,ICE);
                 }
                 Card::Arrange{moved,scaled,bent,locked}=>{
                     tile(p,55.,175.,755.,388.);
                     for(index,(a,b)) in [
-                        ("Перемещение","Тяните за полоску под экраном."),
-                        ("Размер","Тяните за любой из четырёх углов."),
-                        ("Изгиб и фиксация","В меню выберите «Положение»."),
+                        (tr("Move", "Перемещение"),tr("Drag the handle below a screen.", "Тяните за полоску под экраном.")),
+                        (tr("Resize", "Размер"),tr("Drag any of the four corners.", "Тяните за любой из четырёх углов.")),
+                        (tr("Curve and lock", "Изгиб и фиксация"),tr("Select “Position” from the menu.", "В меню выберите «Положение».")),
                     ].into_iter().enumerate(){
                         let y=235.+index as f32*118.;
                         label(p,91.,y,format!("0{}",index+1),26.,BLUE);
@@ -244,25 +254,25 @@ impl Card {
                         label(p,152.,y+44.,b,25.,SUB);
                     }
                     tile(p,837.,175.,388.,388.);
-                    label(p,872.,233.,"Попробуйте",32.,ICE);
-                    for(idx,(done,text))in [(*moved,"Переместить"),(*scaled,"Изменить размер"),(*bent,"Изогнуть"),(*locked,"Закрепить")].into_iter().enumerate(){
+                    label(p,872.,233.,tr("Try it", "Попробуйте"),32.,ICE);
+                    for(idx,(done,text))in [(*moved,tr("Move", "Переместить")),(*scaled,tr("Resize", "Изменить размер")),(*bent,tr("Curve", "Изогнуть")),(*locked,tr("Lock", "Закрепить"))].into_iter().enumerate(){
                         check(p,885.,308.+idx as f32*63.,done,text);
                     }
-                    label(p,55.,612.,"Подойдёт любой из трёх экранов. Все изменения останутся в тренировке.",27.,ICE);
+                    label(p,55.,612.,tr("Try any of the three screens. Changes apply only in practice.", "Подойдёт любой из трёх экранов. Все изменения останутся в тренировке."),27.,ICE);
                 }
                 Card::Typing{text,done}=>{
                     tile(p,55.,175.,1170.,224.);
-                    label(p,94.,230.,"Пробная строка",26.,ORANGE);
-                    if text.is_empty(){label(p,94.,318.,"Напечатайте что-нибудь…",42.,SUB);}
+                    label(p,94.,230.,tr("Test line", "Пробная строка"),26.,ORANGE);
+                    if text.is_empty(){label(p,94.,318.,tr("Type something…", "Напечатайте что-нибудь…"),42.,SUB);}
                     else{label(p,94.,318.,text,42.,ICE);}
                     tile(p,55.,424.,1170.,139.);
-                    check(p,106.,494.,!text.is_empty(),"Введите текст");
-                    check(p,506.,494.,*done,"Нажмите «Ввод»");
-                    label(p,851.,494.,"Del очищает строку",25.,SUB);
-                    label(p,55.,612.,"Нажмите «Текст» на панели под экраном. Можно переключаться между РУС и ENG.",27.,ICE);
+                    check(p,106.,494.,!text.is_empty(),tr("Enter text", "Введите текст"));
+                    check(p,506.,494.,*done,tr("Press Enter", "Нажмите «Ввод»"));
+                    label(p,851.,494.,tr("Del clears the line", "Del очищает строку"),25.,SUB);
+                    label(p,55.,612.,tr("Select “Text” below the screen. Switch between ENG and RUS as needed.", "Нажмите «Текст» на панели под экраном. Можно переключаться между РУС и ENG."),27.,ICE);
                 }
             }
-            label(p,55.,667.,"Без подключения к ПК    •    Для выхода откройте «Меню» и нажмите «К поиску».",23.,SUB);
+            label(p,55.,667.,tr("Offline    •    To exit, open “Menu” and choose “Find PC”.", "Без подключения к ПК    •    Для выхода откройте «Меню» и нажмите «К поиску»."),23.,SUB);
         })
     }
 }

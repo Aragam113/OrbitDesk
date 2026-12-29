@@ -1,5 +1,6 @@
 //! Local-only, click-to-launch companion tools. Never evaluated as shell strings.
 use anyhow::{Context, Result, ensure};
+use orbit_wire::language::tr;
 use serde::{Deserialize, Serialize};
 use std::{
     net::SocketAddrV4,
@@ -16,7 +17,10 @@ fn wide(s: &str) -> Vec<u16> {
 pub fn select(label: &str, filter: &str) -> Option<PathBuf> {
     let mut buffer = vec![0u16; 32768];
     let filters = wide(&format!("{label}\0{filter}\0"));
-    let title = wide("OrbitDesk • Выбор локального файла");
+    let title = wide(tr(
+        "OrbitDesk • Choose a local file",
+        "OrbitDesk • Выбор локального файла",
+    ));
     let mut spec = OPENFILENAMEW {
         lStructSize: size_of::<OPENFILENAMEW>() as u32,
         lpstrFile: buffer.as_mut_ptr(),
@@ -72,7 +76,10 @@ pub fn steamvr() -> Result<()> {
     };
     ensure!(
         (n as usize) > 32,
-        "Не удалось открыть Steam. Запустите SteamVR в библиотеке."
+        tr(
+            "Could not open Steam. Start SteamVR from your library.",
+            "Не удалось открыть Steam. Запустите SteamVR в библиотеке."
+        )
     );
     Ok(())
 }
@@ -94,10 +101,16 @@ pub fn alvr(p: &Path) -> Result<()> {
                 "ALVR Dashboard.exe"
             ]
         ),
-        "Укажите ALVR Launcher.exe или alvr_dashboard.exe"
+        tr(
+            "Choose ALVR Launcher.exe or alvr_dashboard.exe",
+            "Укажите ALVR Launcher.exe или alvr_dashboard.exe"
+        )
     );
     Command::new(p)
-        .current_dir(p.parent().context("Нет папки ALVR")?)
+        .current_dir(
+            p.parent()
+                .context(tr("ALVR folder not found", "Нет папки ALVR"))?,
+        )
         .spawn()?;
     Ok(())
 }
@@ -106,14 +119,20 @@ fn serial(raw: &str) -> Result<String> {
     if let Ok(addr) = s.parse::<SocketAddrV4>() {
         ensure!(
             addr.ip().is_private() && addr.port() != 0,
-            "Только адрес из локальной сети"
+            tr(
+                "Use a local network address",
+                "Только адрес из локальной сети"
+            )
         );
     } else {
         ensure!(
             (3..=72).contains(&s.len())
                 && s.bytes()
                     .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.')),
-            "Укажите адрес IP:порт из adb devices или серийный номер"
+            tr(
+                "Enter the IP:port from adb devices or the serial number",
+                "Укажите адрес IP:порт из adb devices или серийный номер"
+            )
         );
     }
     Ok(s.into())
@@ -121,11 +140,17 @@ fn serial(raw: &str) -> Result<String> {
 pub fn cast(p: &Path, target: &str) -> Result<Child> {
     ensure!(
         local_executable(p, &["scrcpy.exe"]),
-        "Укажите scrcpy.exe из официальной поставки"
+        tr(
+            "Select the official scrcpy.exe",
+            "Укажите scrcpy.exe из официальной поставки"
+        )
     );
     let s = serial(target)?;
     Ok(Command::new(p)
-        .current_dir(p.parent().context("Нет папки scrcpy")?)
+        .current_dir(
+            p.parent()
+                .context(tr("scrcpy folder not found", "Нет папки scrcpy"))?,
+        )
         .args([
             "--serial",
             &s,

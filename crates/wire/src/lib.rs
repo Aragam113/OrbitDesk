@@ -1,7 +1,9 @@
 //! Wire protocol shared by the Windows host, the native headset and the test harness.
 //! There is no global broker, account, persistent pairing secret or remote shell.
+use crate::language::tr;
 pub mod cast;
 pub mod discovery;
+pub mod language;
 pub mod link;
 pub mod media;
 pub mod monitor;
@@ -23,16 +25,41 @@ pub const MAX_MIRROR_HEIGHT: u32 = 960;
 pub const RATE: u32 = 48_000;
 pub const AUDIO_SAMPLES: usize = 240 * 2;
 
+/// Identifies host-generated labels without guessing from a window's title.
+/// Only describes monitor information already visible in the fallback label.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Monitor {
+    Primary,
+    At(i32, i32),
+}
+impl Monitor {
+    pub fn caption(self) -> std::borrow::Cow<'static, str> {
+        match self {
+            Self::Primary => tr("Main monitor", "Основной монитор").into(),
+            Self::At(x, y) => crate::trf!("Monitor • {x}, {y}", "Монитор • {x}, {y}").into(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Panel {
     pub id: u8,
+    /// Window title or fallback for headsets that predate bilingual menus.
     pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub monitor: Option<Monitor>,
     pub width: u16,
     pub height: u16,
     pub fps: u8,
     pub bitrate_kbps: u32,
 }
 impl Panel {
+    pub fn display_label(&self) -> std::borrow::Cow<'_, str> {
+        match self.monitor {
+            Some(monitor) => monitor.caption(),
+            None => self.label.as_str().into(),
+        }
+    }
     pub fn aspect(&self) -> f32 {
         self.width as f32 / self.height as f32
     }
@@ -236,23 +263,41 @@ impl Interruption {
     }
     pub fn title(self) -> &'static str {
         match self {
-            Self::Minimized => "Окно свёрнуто или скрыто",
-            Self::Resizing => "Размер окна меняется",
-            Self::Closed => "Окно закрыто",
-            Self::Protected => "Захват недоступен",
-            Self::DisplayChanged => "Настройки монитора изменились",
-            Self::Capture => "Ошибка захвата",
-            Self::Standby => "Экран на паузе",
+            Self::Minimized => tr("Window minimized or hidden", "Окно свёрнуто или скрыто"),
+            Self::Resizing => tr("Resizing window", "Размер окна меняется"),
+            Self::Closed => tr("Window closed", "Окно закрыто"),
+            Self::Protected => tr("Capture unavailable", "Захват недоступен"),
+            Self::DisplayChanged => tr("Display settings changed", "Настройки монитора изменились"),
+            Self::Capture => tr("Capture error", "Ошибка захвата"),
+            Self::Standby => tr("Screen paused", "Экран на паузе"),
         }
     }
     pub fn hint(self) -> &'static str {
         match self {
-            Self::Minimized => "Разверните прежнее окно на ПК. Показ продолжится сам.",
-            Self::Resizing => "Показ продолжится, когда размер окна перестанет меняться.",
-            Self::Closed | Self::DisplayChanged => "Выберите источник на ПК и начните новый показ.",
-            Self::Protected => "На ПК выберите другое окно, которое разрешает показ.",
-            Self::Capture => "Проверьте источник и параметры кодирования на ПК.",
-            Self::Standby => "Ждём первый кадр после возвращения на этот экран.",
+            Self::Minimized => tr(
+                "Restore the window on the PC to resume sharing automatically.",
+                "Разверните прежнее окно на ПК. Показ продолжится сам.",
+            ),
+            Self::Resizing => tr(
+                "Sharing resumes when the window size stabilizes.",
+                "Показ продолжится, когда размер окна перестанет меняться.",
+            ),
+            Self::Closed | Self::DisplayChanged => tr(
+                "Choose a source on your PC and start a new session.",
+                "Выберите источник на ПК и начните новый показ.",
+            ),
+            Self::Protected => tr(
+                "Choose a different window on your PC that allows capture.",
+                "На ПК выберите другое окно, которое разрешает показ.",
+            ),
+            Self::Capture => tr(
+                "Check the source and encoder settings on your PC.",
+                "Проверьте источник и параметры кодирования на ПК.",
+            ),
+            Self::Standby => tr(
+                "Waiting for the first frame after returning to this screen.",
+                "Ждём первый кадр после возвращения на этот экран.",
+            ),
         }
     }
 }

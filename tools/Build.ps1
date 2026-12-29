@@ -90,7 +90,7 @@ try {
     $exports=& $readelf --dyn-syms --wide $app
     if ($LASTEXITCODE -ne 0 -or !($exports -match '\bANativeActivity_onCreate\b')) {throw 'Missing NativeActivity entry point'}
     $exports=& $readelf --dyn-syms --wide $cast
-    if ($LASTEXITCODE -or @($exports -match '\bJava_local_orbitdesk_cast_Bridge_').Count -ne 10) {throw 'Missing Cast JNI functions'}
+    if ($LASTEXITCODE -or @($exports -match '\bJava_local_orbitdesk_cast_Bridge_').Count -ne 11 -or !($exports -match '\bJava_local_orbitdesk_cast_Bridge_language\b')) {throw 'Missing Cast JNI functions'}
     $classes=Join-Path $stage 'classes'
     $dex=Join-Path $stage 'dex'
     New-Item -ItemType Directory -Force -Path $classes,$dex|Out-Null

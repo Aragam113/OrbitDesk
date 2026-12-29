@@ -3,6 +3,7 @@
 use super::{Arc, Duration, Instant, Mutex, Sound};
 use anyhow::{Context, Result, ensure};
 use cpal::traits::{DeviceTrait, HostTrait};
+use orbit_wire::language::tr;
 use orbit_wire::voice::State;
 use std::sync::atomic::{
     AtomicBool, AtomicU8, AtomicU32,
@@ -33,8 +34,13 @@ fn selected(input: bool) -> Result<cpal::Device> {
     let mut matched = devices
         .into_iter()
         .filter(|dev| dev.name().is_ok_and(|s| is_cable(&s, input)));
-    let out = matched.next().context("VB-CABLE не найден")?;
-    ensure!(matched.next().is_none(), "Несколько устройств VB-CABLE");
+    let out = matched
+        .next()
+        .context(tr("VB-CABLE not found", "VB-CABLE не найден"))?;
+    ensure!(
+        matched.next().is_none(),
+        tr("Multiple VB-CABLE devices", "Несколько устройств VB-CABLE")
+    );
     Ok(out)
 }
 

@@ -2,11 +2,89 @@ use super::*;
 use crate::windows::{Area, Kind};
 #[path = "../../../tools/headless.rs"]
 mod headless;
+
+#[test]
+fn fresh_launcher_opens_in_english() {
+    assert_eq!(Page::Home.label(), "Home");
+    assert_eq!(Page::Desk.label(), "Desktop");
+    assert_eq!(Page::Install.label(), "Install");
+}
+
+#[tokio::test]
+#[ignore = "changes the process language, run in isolation via tools/Check.ps1"]
+async fn language_toggle_keeps_the_desktop_listener_and_cast_panel() {
+    let mut desk = sandbox_desk();
+    let root = std::env::temp_dir().join(format!("orbit-launcher-language-{}", std::process::id()));
+    desk.language_dir = Some(root.clone());
+    let ctx = egui::Context::default();
+    style(&ctx);
+    desk.host = Some(Host::preview(Phase::Listening));
+    desk.navigate(Page::Desk);
+    let frame = |desk: &mut Desk, events: Vec<egui::Event>| {
+        ctx.run(
+            egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(875., 620.))),
+                events,
+                ..Default::default()
+            },
+            |ctx| desk.draw(ctx, true, false, false),
+        )
+    };
+    let find = |out: &egui::FullOutput, label: &str| {
+        out.shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                egui::epaint::Shape::Text(t) if t.galley.text() == label => {
+                    let center = t.visual_bounding_rect().center();
+                    assert!(s.clip_rect.contains(center) && center.y <= 620.);
+                    Some(center)
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("missing label {label}"))
+    };
+    for (choice, home, language) in [("RU", "Главная", "ru"), ("EN", "Home", "en")] {
+        let _ = frame(&mut desk, vec![]);
+        let pos = find(&frame(&mut desk, vec![]), choice);
+        for pressed in [true, false] {
+            let _ = frame(
+                &mut desk,
+                vec![
+                    egui::Event::PointerMoved(pos),
+                    egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ],
+            );
+        }
+        find(&frame(&mut desk, vec![]), home);
+        assert_eq!(
+            std::fs::read_to_string(root.join("ui-language")).unwrap(),
+            language
+        );
+        assert!(desk.pending == Pending::None && desk.idle_listener());
+        desk.navigate(Page::Cast);
+        find(
+            &frame(&mut desk, vec![]),
+            if choice == "RU" {
+                "Звук ПК и показ игр Quest"
+            } else {
+                "PC audio and Quest casting"
+            },
+        );
+        desk.navigate(Page::Desk);
+    }
+    std::fs::remove_dir_all(root).unwrap();
+}
+
 #[tokio::test]
 async fn pages_fit_desktop_and_small_viewports() {
     let ctx = egui::Context::default();
     style(&ctx);
-    let sources = ["Основной монитор", "Редактор кода", "Браузер"]
+    let sources = ["Main monitor", "Code editor", "Browser"]
         .into_iter()
         .enumerate()
         .map(|(i, name)| Source {
@@ -148,7 +226,7 @@ async fn pages_fit_desktop_and_small_viewports() {
                             out.shapes.iter().any(|s|matches!(&s.shape,egui::epaint::Shape::Text(t) if t.galley.text().contains(key)))
                         };
                         assert_eq!(shown("1234 5678"), name == "connect-code");
-                        assert_eq!(shown("Разрешить показ"), name == "connect-quick");
+                        assert_eq!(shown("Allow sharing"), name == "connect-quick");
                     }
                     if name == "install" {
                         let labels: Vec<_> = out
@@ -159,12 +237,15 @@ async fn pages_fit_desktop_and_small_viewports() {
                                 _ => None,
                             })
                             .collect();
-                        assert!(labels.contains(&"Один APK"));
+                        assert!(labels.contains(&"One APK"));
                         assert_eq!(
-                            labels.iter().filter(|text| text.contains("по USB")).count(),
+                            labels
+                                .iter()
+                                .filter(|text| text.contains("via USB"))
+                                .count(),
                             1
                         );
-                        assert!(labels.contains(&"Обновить Quest по USB"));
+                        assert!(labels.contains(&"Update Quest via USB"));
                     }
                     for s in &out.shapes {
                         if let egui::epaint::Shape::Text(t) = &s.shape {
@@ -357,7 +438,7 @@ async fn previewing_a_tab_has_no_side_effect_but_changing_a_capture_option_inval
         .shapes
         .iter()
         .find_map(|s| match &s.shape {
-            egui::epaint::Shape::Text(t) if t.galley.text() == "Звук ПК" => {
+            egui::epaint::Shape::Text(t) if t.galley.text() == "PC audio" => {
                 Some(t.visual_bounding_rect().center())
             }
             _ => None,

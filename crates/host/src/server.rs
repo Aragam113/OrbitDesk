@@ -1,3 +1,5 @@
+use orbit_wire::language::tr;
+use orbit_wire::trf;
 #[cfg(test)]
 #[path = "server_tests.rs"]
 pub(crate) mod tests;
@@ -182,7 +184,7 @@ impl Host {
             if let Err(e) = result {
                 s.note = format!("{e:#}")
             } else if s.note.is_empty() {
-                s.note = "Показ остановлен".into();
+                s.note = tr("Sharing stopped", "Показ остановлен").into();
             }
         });
         Self {
@@ -223,7 +225,10 @@ async fn serve(cfg: Share, state: Live, input: watch::Sender<bool>) -> Result<()
         } else {
             !cfg.plans.is_empty() && cfg.plans.len() <= 3
         },
-        "Выберите от одного до трёх экранов"
+        tr(
+            "Choose one to three screens",
+            "Выберите от одного до трёх экранов"
+        )
     );
     let (endpoint, cert) = link::listen((cfg.lan.ip, DATA_PORT).into())?;
     let discover = Announcer::bind(cfg.lan.clone(), &cfg.name, &cert).await?;
@@ -250,20 +255,28 @@ async fn accept_clients(
         };
         let incoming = if let Some((_, until)) = previous {
             if Instant::now() >= until {
-                state.lock().note = "Время повторного подключения истекло".into();
+                state.lock().note = tr(
+                    "Reconnection timed out",
+                    "Время повторного подключения истекло",
+                )
+                .into();
                 return Ok(());
             }
             match tokio::time::timeout_at(until.into(), endpoint.accept()).await {
                 Ok(value) => value,
                 Err(_) => {
-                    state.lock().note = "Время повторного подключения истекло".into();
+                    state.lock().note = tr(
+                        "Reconnection timed out",
+                        "Время повторного подключения истекло",
+                    )
+                    .into();
                     return Ok(());
                 }
             }
         } else {
             endpoint.accept().await
         }
-        .context("QUIC остановлен")?;
+        .context(tr("QUIC stopped", "QUIC остановлен"))?;
         let std::net::IpAddr::V4(ip) = incoming.remote_address().ip() else {
             incoming.refuse();
             continue;
@@ -311,7 +324,7 @@ async fn accept_clients(
         s.clear();
         s.note = match result {
             Err(e) => format!("{e:#}"),
-            Ok(()) => "Шлем отключён".into(),
+            Ok(()) => tr("Headset disconnected", "Шлем отключён").into(),
         };
         if was_live {
             input.send_replace(false);
@@ -375,7 +388,10 @@ async fn authorize(
         }
     };
     let handshake = async {
-        ensure!(decision.await.unwrap_or(false), "Запрос отклонён");
+        ensure!(
+            decision.await.unwrap_or(false),
+            tr("Request declined", "Запрос отклонён")
+        );
         {
             let mut s = state.lock();
             s.phase = Phase::Waiting(ip);
@@ -390,7 +406,7 @@ async fn authorize(
     };
     let control = tokio::select! {
         _=c.closed()=>return Ok(()),
-        result=timeout(link::DECISION_TIME,handshake)=>result.context("Время сверки истекло")??,
+        result=timeout(link::DECISION_TIME,handshake)=>result.context(tr("Code check timed out", "Время сверки истекло"))??,
     };
     // Each feed independently parks a minimized window, waits for resize,
     // or permanently retires a closed handle. No client chooses new sources.
@@ -431,7 +447,10 @@ pub(crate) struct Pipe {
 }
 impl Pipe {
     async fn switch_to(&mut self, mut next: Session) -> Result<()> {
-        let n = self.epoch.context("Переход между режимами не разрешён")? + 1;
+        let n = self.epoch.context(tr(
+            "Mode switching is disabled",
+            "Переход между режимами не разрешён",
+        ))? + 1;
         next.mode_epoch = Some(n);
         next.validate()?;
         let target = next.pcvr;
@@ -440,18 +459,21 @@ impl Pipe {
             while let Some(m) = self.requests.recv().await {
                 match m {
                     Client::ModeReady { epoch } if epoch == n => return Ok(()),
-                    Client::Goodbye => bail!("Шлем отключён"),
+                    Client::Goodbye => bail!(tr("Headset disconnected", "Шлем отключён")),
                     Client::Switch { pcvr } if pcvr == target => (),
                     Client::Switch { .. } | Client::ModeReady { .. } => {
-                        bail!("Неверная смена режима")
+                        bail!(tr("Invalid mode switch", "Неверная смена режима"))
                     }
                     _ => (), // in-flight reports and input from the retired mode
                 }
             }
-            bail!("Управляющий канал закрыт")
+            bail!(tr("Control channel closed", "Управляющий канал закрыт"))
         })
         .await
-        .context("Шлем не подтвердил смену режима")??;
+        .context(tr(
+            "Headset did not confirm the mode switch",
+            "Шлем не подтвердил смену режима",
+        ))??;
         self.epoch = Some(n);
         self.switch = false;
         Ok(())
@@ -472,7 +494,10 @@ async fn modes(
         let result = if pipe.switch {
             Ok(())
         } else if gaming {
-            let rate = cfg.pcvr.or(cfg.game_rate).context("PCVR недоступен")?;
+            let rate = cfg
+                .pcvr
+                .or(cfg.game_rate)
+                .context(tr("PC VR unavailable", "PCVR недоступен"))?;
             crate::pcvr::session(c, rate, cfg.game_video, cfg.audio, state.clone(), pipe).await
         } else {
             stream(c, cfg, state.clone(), pipe, grants.clone()).await
@@ -480,9 +505,10 @@ async fn modes(
         let reason = match result {
             Ok(()) if pipe.switch => None,
             Ok(()) => return Ok(()),
-            Err(e) if gaming && pipe.epoch.is_some() && c.close_reason().is_none() => {
-                Some(format!("Возврат к экранам • {e:#}"))
-            }
+            Err(e) if gaming && pipe.epoch.is_some() && c.close_reason().is_none() => Some(trf!(
+                "Returning to screens • {e:#}",
+                "Возврат к экранам • {e:#}"
+            )),
             Err(e) => {
                 let _ = pipe.to_peer.try_send(Server::End(format!("{e:#}")));
                 let _ = timeout(Duration::from_millis(190), c.closed()).await;
@@ -491,7 +517,11 @@ async fn modes(
         };
         gaming = !gaming;
         let next = if gaming {
-            crate::pcvr::manifest(cfg.game_rate.context("Нет разрешения на PCVR")?, cfg.audio)
+            crate::pcvr::manifest(
+                cfg.game_rate
+                    .context(tr("PC VR access denied", "Нет разрешения на PCVR"))?,
+                cfg.audio,
+            )
         } else {
             let mut s = initial.clone();
             s.input = *grants.borrow();
@@ -523,17 +553,22 @@ fn decode_mirror(bytes: &[u8]) -> Result<egui::ColorImage> {
     let mut decoder = JpegDecoder::new_with_options(ZCursor::new(bytes), options);
     decoder
         .decode_headers()
-        .map_err(|_| anyhow::anyhow!("Некорректный JPEG"))?;
-    let info = decoder.info().context("Нет размера JPEG")?;
+        .map_err(|_| anyhow::anyhow!(tr("Invalid JPEG", "Некорректный JPEG")))?;
+    let info = decoder
+        .info()
+        .context(tr("Missing JPEG dimensions", "Нет размера JPEG"))?;
     let (w, h) = (info.width as usize, info.height as usize);
     ensure!(
         (1..=1280).contains(&w) && (1..=960).contains(&h),
-        "Недопустимый размер трансляции"
+        tr("Invalid stream size", "Недопустимый размер трансляции")
     );
     let rgb = decoder
         .decode()
-        .map_err(|_| anyhow::anyhow!("Невозможно прочитать кадр"))?;
-    ensure!(rgb.len() == w * h * 3, "Некорректный формат зеркала");
+        .map_err(|_| anyhow::anyhow!(tr("Could not read frame", "Невозможно прочитать кадр")))?;
+    ensure!(
+        rgb.len() == w * h * 3,
+        tr("Invalid mirror format", "Некорректный формат зеркала")
+    );
     Ok(egui::ColorImage::from_rgb([w, h], &rgb))
 }
 async fn receive_mirror(c: Connection, live: Live) -> Result<()> {
@@ -619,7 +654,7 @@ async fn stream(
             (c.clone(), state.clone(), paused.clone(), to_peer.clone());
         tasks.spawn(async move {
             if let Err(e) = audio::stream(connection, paused).await {
-                let reason = format!("Звук недоступен: {e}");
+                let reason = trf!("Audio unavailable • {e}", "Звук недоступен: {e}");
                 {
                     let mut s = live.lock();
                     s.audio = false;
@@ -665,13 +700,13 @@ async fn stream(
                         if control.panels_v2 {
                             to_peer.try_send(Server::Interrupted{panel:change.panel,through:change.through,issue})?;
                         }else if issue!=orbit_wire::Interruption::Standby{
-                            to_peer.try_send(Server::Notice(format!("Экран {} • {}",id+1,issue.title())))?;
+                            to_peer.try_send(Server::Notice(trf!("Screen {} • {}", "Экран {} • {}",id+1,issue.title())))?;
                         }
                         terminal[id]=issue.terminal();
                         if terminal[..sources.len()].iter().all(|v|*v){
                             input.release();
                             state.lock().explicit_stop=true;
-                            let reason="Нет доступных источников. Выберите новые окна на ПК.";
+                            let reason=tr("No sources available. Choose new windows on the PC.", "Нет доступных источников. Выберите новые окна на ПК.");
                             let _=to_peer.try_send(Server::End(reason.into()));
                             let _=timeout(Duration::from_millis(200),c.closed()).await;
                             bail!("{reason}");
@@ -711,7 +746,7 @@ async fn stream(
             }
             message=requests.recv()=>{
                 let Some(message)=message else{return Ok(())};
-                ensure!(limit.admit(),"Слишком много команд от шлема");
+                ensure!(limit.admit(),tr("Too many headset commands", "Слишком много команд от шлема"));
                 match message{
                     Client::Goodbye=>{state.lock().explicit_stop=true;return Ok(());},
                     Client::Switch{pcvr:true} if control.epoch.is_some() && cfg.game_rate.is_some()=>{
@@ -721,7 +756,7 @@ async fn stream(
                     }
                     Client::View{visible,quality} if control.panels_v2=>{
                         let mask=(1u8<<sources.len())-1;
-                        ensure!(visible!=0 && visible & !mask==0,"Неверная маска экранов");
+                        ensure!(visible!=0 && visible & !mask==0,tr("Invalid screen mask", "Неверная маска экранов"));
                         desired=(visible,quality);
                     }
                     Client::OpenCast=>{
@@ -753,7 +788,7 @@ async fn stream(
                     Client::Report{panel,fps,backlog_ms,drops,received_kbps}=>{
                         if let Some(m)=meters.get(panel as usize){let mut m=m.lock();m.decoder_fps=fps;m.backlog_ms=backlog_ms;m.drops=drops;m.received_kbps=received_kbps;}
                     }
-                    _=>bail!("Неверная последовательность команд"),
+                    _=>bail!(tr("Invalid command sequence", "Неверная последовательность команд")),
                 }
             }
         }

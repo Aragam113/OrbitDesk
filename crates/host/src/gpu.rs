@@ -4,6 +4,7 @@
 use super::{AnnexB, Backend, Kind, MAX_VIDEO, Picture, Plan};
 use anyhow::{Context, Result, bail, ensure};
 use bytes::Bytes;
+use orbit_wire::language::tr;
 use std::{process::Stdio, time::Duration};
 use tokio::{
     io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader},
@@ -21,7 +22,10 @@ fn cli(plan: &Plan) -> Result<Vec<String>> {
     let input = match plan.source.kind {
         Kind::Monitor { handle, .. } if handle != 0 => format!("hmonitor={handle}"),
         Kind::Window { hwnd, .. } if hwnd != 0 => format!("hwnd={hwnd}"),
-        _ => bail!("Недоступен выбранный источник"),
+        _ => bail!(tr(
+            "Selected source unavailable",
+            "Недоступен выбранный источник"
+        )),
     };
     let filter = format!(
         "gfxcapture={input}:capture_cursor=1:capture_border=0:max_framerate={}:width={}:height={}:resize_mode=scale_aspect:output_fmt=bgra[v]",
@@ -99,8 +103,14 @@ fn frame_length(line: &str) -> Result<Option<usize>> {
         "FFmpeg: {}",
         line.chars().take(180).collect::<String>()
     );
-    let n: usize = fields.nth(3).context("Нет длины кадра")?.parse()?;
-    ensure!((5..=MAX_VIDEO).contains(&n), "Некорректная длина H.264");
+    let n: usize = fields
+        .nth(3)
+        .context(tr("Missing frame length", "Нет длины кадра"))?
+        .parse()?;
+    ensure!(
+        (5..=MAX_VIDEO).contains(&n),
+        tr("Invalid H.264 length", "Некорректная длина H.264")
+    );
     Ok(Some(n))
 }
 
@@ -115,7 +125,10 @@ async fn read_picture(
         let size = (&mut *meta).take(2048).read_line(&mut line).await?;
         ensure!(
             size != 0 && size < 2048,
-            "FFmpeg завершил поток или вернул неверные данные"
+            tr(
+                "FFmpeg ended the stream or returned invalid data",
+                "FFmpeg завершил поток или вернул неверные данные"
+            )
         );
         if let Some(n) = frame_length(&line)? {
             break n;
@@ -125,7 +138,7 @@ async fn read_picture(
     timeout(Duration::from_secs(2), video.read_exact(&mut buf)).await??;
     ensure!(
         buf.starts_with(&[0, 0, 1]) || buf.starts_with(&[0, 0, 0, 1]),
-        "Нет начала кадра Annex B"
+        tr("Missing Annex B start code", "Нет начала кадра Annex B")
     );
     let key = openh264::nal_units(&buf).any(|unit| {
         let first = unit.iter().position(|v| *v != 0);
@@ -134,13 +147,22 @@ async fn read_picture(
             .is_some_and(|b| b & 31 == 5)
     });
     let packet = parser.with_headers(Bytes::from(buf), key);
-    ensure!(packet.len() <= MAX_VIDEO, "Слишком большой ключевой кадр");
+    ensure!(
+        packet.len() <= MAX_VIDEO,
+        tr("Keyframe too large", "Слишком большой ключевой кадр")
+    );
     Ok((key, packet))
 }
 
 pub(super) async fn run(plan: &Plan, tx: mpsc::Sender<Picture>) -> Result<()> {
-    let path = plan.ffmpeg.as_ref().context("Укажите FFmpeg")?;
-    ensure!(path.is_absolute() && path.is_file(), "Не найден ffmpeg.exe");
+    let path = plan
+        .ffmpeg
+        .as_ref()
+        .context(tr("Choose FFmpeg", "Укажите FFmpeg"))?;
+    ensure!(
+        path.is_absolute() && path.is_file(),
+        tr("ffmpeg.exe not found", "Не найден ffmpeg.exe")
+    );
     let mut child = Command::new(path)
         .args(cli(plan)?)
         .stdin(Stdio::null())
@@ -149,8 +171,16 @@ pub(super) async fn run(plan: &Plan, tx: mpsc::Sender<Picture>) -> Result<()> {
         .kill_on_drop(true)
         .creation_flags(0x08000000)
         .spawn()?;
-    let mut out = child.stdout.take().context("Нет канала H.264")?;
-    let mut meta = BufReader::new(child.stderr.take().context("Нет размеров кадров")?);
+    let mut out = child
+        .stdout
+        .take()
+        .context(tr("No H.264 channel", "Нет канала H.264"))?;
+    let mut meta = BufReader::new(
+        child
+            .stderr
+            .take()
+            .context(tr("Missing frame dimensions", "Нет размеров кадров"))?,
+    );
     let mut parser = AnnexB::default();
     let mut first = true;
     let mut waiting = true;
@@ -161,7 +191,7 @@ pub(super) async fn run(plan: &Plan, tx: mpsc::Sender<Picture>) -> Result<()> {
         let (key, data) = if first {
             timeout(Duration::from_secs(4), read)
                 .await
-                .context("Не пришёл первый кадр D3D11")??
+                .context(tr("No initial D3D11 frame", "Не пришёл первый кадр D3D11"))??
         } else {
             read.await?
         };

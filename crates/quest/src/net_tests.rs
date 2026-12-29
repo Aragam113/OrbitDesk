@@ -132,6 +132,7 @@ async fn exercise() -> Result<()> {
             .map(|id| Panel {
                 id,
                 label: format!("Test {id}"),
+                monitor: None,
                 width: 320,
                 height: 180,
                 fps: 30,
@@ -322,6 +323,7 @@ fn workspace_pair() -> (Session, Session) {
         panels: vec![Panel {
             id: 0,
             label: "Test".into(),
+            monitor: None,
             width: 320,
             height: 180,
             fps: 30,
@@ -339,6 +341,7 @@ fn workspace_pair() -> (Session, Session) {
         panels: vec![Panel {
             id: 0,
             label: "SteamVR".into(),
+            monitor: None,
             width: orbit_pcvr::WIDTH as u16,
             height: orbit_pcvr::HEIGHT as u16,
             fps: orbit_pcvr::HZ as u8,

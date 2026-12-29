@@ -3,6 +3,7 @@ use cpal::{
     FromSample, SampleFormat, SizedSample, Stream, StreamConfig,
     traits::{DeviceTrait, HostTrait, StreamTrait},
 };
+use orbit_wire::language::tr;
 use parking_lot::Mutex;
 use std::{
     collections::VecDeque,
@@ -141,7 +142,7 @@ impl Sound {
     fn start(self: &Arc<Self>) -> Result<Stream> {
         let out = cpal::default_host()
             .default_output_device()
-            .context("нет устройства вывода")?;
+            .context(tr("no output device", "нет устройства вывода"))?;
         self.device(out)
     }
     pub fn clear(&self) {
@@ -160,7 +161,10 @@ impl Sound {
             SampleFormat::I16 => self.open::<i16>(&out, &config)?,
             SampleFormat::I32 => self.open::<i32>(&out, &config)?,
             SampleFormat::U16 => self.open::<u16>(&out, &config)?,
-            _ => bail!("формат устройства не поддерживается"),
+            _ => bail!(tr(
+                "unsupported device format",
+                "формат устройства не поддерживается"
+            )),
         };
         s.play()?;
         Ok(s)

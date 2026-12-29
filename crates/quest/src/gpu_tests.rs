@@ -8,6 +8,8 @@ use glow::{self as gl, HasContext};
 use khronos_egl as egl;
 use orbit_space::{Curve, frustum};
 use std::sync::Arc;
+#[path = "desktop_preview.rs"]
+mod desktop_preview;
 #[path = "android/render.rs"]
 mod render;
 mod decode {
@@ -22,7 +24,15 @@ mod decode {
 const W: i32 = 1920;
 const H: i32 = 1080;
 fn readback(g: &gl::Context, image: gl::Texture, name: &str) -> Result<Vec<u8>> {
-    let mut rgba = vec![0u8; (W * H * 4) as usize];
+    readback_at_height(g, image, name, H)
+}
+fn readback_at_height(
+    g: &gl::Context,
+    image: gl::Texture,
+    name: &str,
+    height: i32,
+) -> Result<Vec<u8>> {
+    let mut rgba = vec![0u8; (W * height * 4) as usize];
     unsafe {
         let fb = g.create_framebuffer().map_err(anyhow::Error::msg)?;
         g.bind_framebuffer(gl::FRAMEBUFFER, Some(fb));
@@ -41,7 +51,7 @@ fn readback(g: &gl::Context, image: gl::Texture, name: &str) -> Result<Vec<u8>> 
             0,
             0,
             W,
-            H,
+            height,
             gl::RGBA,
             gl::UNSIGNED_BYTE,
             gl::PixelPackData::Slice(Some(&mut rgba)),
@@ -54,7 +64,7 @@ fn readback(g: &gl::Context, image: gl::Texture, name: &str) -> Result<Vec<u8>> 
     if let Some(dir) = std::env::var_os("ORBIT_PREVIEW_DIR").map(PathBuf::from) {
         std::fs::create_dir_all(&dir)?;
         let file = std::io::BufWriter::new(std::fs::File::create(dir.join(format!("{name}.png")))?);
-        let mut png = png::Encoder::new(file, W as u32, H as u32);
+        let mut png = png::Encoder::new(file, W as u32, height as u32);
         png.set_color(png::ColorType::Rgba);
         png.set_depth(png::BitDepth::Eight);
         let top_first = rgba
@@ -72,7 +82,8 @@ fn readback(g: &gl::Context, image: gl::Texture, name: &str) -> Result<Vec<u8>> 
 fn pixel(bytes: &[u8], vp: Mat4, point: Vec3) -> [u8; 4] {
     let ndc = vp.project_point3(point);
     let x = ((ndc.x + 1.) * W as f32 * 0.5).floor() as usize;
-    let y = ((ndc.y + 1.) * H as f32 * 0.5).floor() as usize;
+    let height = bytes.len() / (W as usize * 4);
+    let y = ((ndc.y + 1.) * height as f32 * 0.5).floor() as usize;
     let i = 4 * (x + y * W as usize);
     bytes[i..i + 4].try_into().unwrap()
 }
@@ -225,6 +236,7 @@ fn render_room(g: Arc<gl::Context>) -> Result<()> {
             }
         }
     }
+    desktop_preview::render_desktops(g.clone(), head)?;
     // Real GLES readback at both inner edges with linear filtering. A second
     // colour marker checks the SurfaceTexture Y transform independently.
     let texture = unsafe {

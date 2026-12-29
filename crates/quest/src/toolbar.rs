@@ -1,5 +1,7 @@
 use super::*;
 use orbit_space::Curve;
+use orbit_wire::language::tr;
+use orbit_wire::trf;
 pub const DOCK_HEIGHT: f32 = 116.;
 
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
@@ -188,7 +190,11 @@ impl Room {
         }
         if button(
             ui,
-            if self.xr_enabled { "Из XR" } else { "В XR" },
+            if self.xr_enabled {
+                tr("Exit XR", "Из XR")
+            } else {
+                tr("Enter XR", "В XR")
+            },
             self.xr_enabled,
             width,
         ) {
@@ -329,15 +335,15 @@ impl Room {
             .is_some_and(|t| t.elapsed().as_secs() < 8);
         let title = if !granted {
             if waiting {
-                "Жду ПК"
+                tr("Waiting", "Жду ПК")
             } else {
-                "Запрос ввода"
+                tr("Request input", "Запрос ввода")
             }
         } else {
             match self.tools.mode {
-                CursorMode::Ray => "Мышь • луч",
-                CursorMode::Stick => "Мышь • стик",
-                CursorMode::Paused => "Без мыши",
+                CursorMode::Ray => tr("Mouse • ray", "Мышь • луч"),
+                CursorMode::Stick => tr("Mouse • stick", "Мышь • стик"),
+                CursorMode::Paused => tr("Mouse off", "Без мыши"),
             }
         };
         if button(
@@ -364,16 +370,21 @@ impl Room {
     pub(super) fn dock(&mut self, ui: &mut Ui, head: Pose) {
         ui.spacing_mut().item_spacing = vec2(9., 10.);
         ui.horizontal(|ui| {
-            if button(ui, "Меню", false, 109.) {
+            if button(ui, tr("Menu", "Меню"), false, 98.) {
                 self.open_tab(head, Page::Screens);
             }
             let locked = self.desks.locked(self.focus);
             if self.tools.move_mode {
-                if button(ui, "Готово", true, 134.) {
+                if button(ui, tr("Done", "Готово"), true, 124.) {
                     self.tools.move_mode = false;
                     self.release();
                 }
-            } else if button(ui, &format!("Экран {}", self.focus + 1), false, 134.) {
+            } else if button(
+                ui,
+                &trf!("Screen {}", "Экран {}", self.focus + 1),
+                false,
+                124.,
+            ) {
                 self.open_tab(head, Page::Move);
             }
             if self.can_play() {
@@ -392,24 +403,24 @@ impl Room {
             }
             self.cast_button(ui);
             self.input_mode(ui, 159.);
-            if button(ui, "Текст", false, 98.) {
+            if button(ui, tr("Text", "Текст"), false, 87.) {
                 self.open_tab(head, Page::Keyboard);
             }
-            self.xr_button(ui, 83.);
+            self.xr_button(ui, 115.);
         });
         if let Some((id, h)) = self.hovered
             && let Some(p) = self.screens[id]
         {
             let action = match h {
-                Handle::Move if self.grabbing.is_some() => "Перемещение",
-                Handle::Move => "Потяните за полоску",
-                _ if self.grabbing.is_some() => "Изменение размера",
-                _ => "Потяните за угол",
+                Handle::Move if self.grabbing.is_some() => tr("Move", "Перемещение"),
+                Handle::Move => tr("Drag the handle", "Потяните за полоску"),
+                _ if self.grabbing.is_some() => tr("Resizing", "Изменение размера"),
+                _ => tr("Drag a corner", "Потяните за угол"),
             };
             let how = if self.natural {
-                "щипком"
+                tr("with a pinch", "щипком")
             } else {
-                "курком"
+                tr("with the trigger", "курком")
             };
             let action = if self.grabbing.is_some() {
                 action.to_string()
@@ -417,7 +428,8 @@ impl Room {
                 format!("{action} {how}")
             };
             ui.label(
-                RichText::new(format!(
+                RichText::new(trf!(
+                    "{action}    •    Screen {}    •    {:.2} × {:.2} m    •    distance {:.2} m",
                     "{action}    •    Экран {}    •    {:.2} × {:.2} м    •    до экрана {:.2} м",
                     id + 1,
                     p.size.x,
@@ -431,7 +443,8 @@ impl Room {
         }
         if let Some(id) = self.lock_hint {
             ui.label(
-                RichText::new(format!(
+                RichText::new(trf!(
+                    "Screen {} is locked. Open “Position” and select “Unlock”.",
                     "Экран {} закреплён. Откройте «Положение» и выберите «Открепить».",
                     id + 1
                 ))
@@ -442,9 +455,10 @@ impl Room {
         }
         if self.stream.denied {
             ui.label(
-                RichText::new(
+                RichText::new(tr(
+                    "PC declined input. You can still view and move screens.",
                     "Запрос ввода отклонён на ПК. Просмотр и перемещение экранов доступны.",
-                )
+                ))
                 .color(ORANGE)
                 .size(18.),
             );
@@ -452,29 +466,56 @@ impl Room {
         }
         if self.stream.hud && !self.tools.move_mode {
             let i = self.focus;
-            ui.label(RichText::new(format!("Экран {}     •     {} к/с     •     {:.1} Мбит/с     •     RTT {} мс     •     очередь {} мс     •     пропуски {}",i+1,self.fps[i],self.net.bitrate(i),self.net.shared.rtt.load(Ordering::Relaxed),self.stream.backlog[i],self.stream.drops[i])).color(SUB).size(18.));
+            ui.label(RichText::new(trf!("Screen {}   •   {} fps   •   {:.1} Mbps   •   RTT {} ms   •   queue {} ms   •   dropped {}", "Экран {}     •     {} к/с     •     {:.1} Мбит/с     •     RTT {} мс     •     очередь {} мс     •     пропуски {}",i+1,self.fps[i],self.net.bitrate(i),self.net.shared.rtt.load(Ordering::Relaxed),self.stream.backlog[i],self.stream.drops[i])).color(SUB).size(18.));
             return;
         }
         let help = if self.practicing() && !self.tools.move_mode {
-            "Тренировка без ПК    •    Для выхода откройте меню и нажмите «К поиску»."
+            tr(
+                "Offline practice    •    Open the menu and choose “Find PC” to exit.",
+                "Тренировка без ПК    •    Для выхода откройте меню и нажмите «К поиску».",
+            )
         } else if self.tools.move_mode {
             if self.natural {
-                "Зажмите экран щипком. Разведите руки с двумя щипками, чтобы увеличить его."
+                tr(
+                    "Pinch and drag a screen. Pinch with both hands and spread them to enlarge.",
+                    "Зажмите экран щипком. Разведите руки с двумя щипками, чтобы увеличить его.",
+                )
             } else {
-                "Тяните экран курком. Стик меняет ширину и расстояние. Для выхода нажмите «Готово»."
+                tr(
+                    "Drag using the trigger. Adjust width and distance with the stick. Press “Done” to exit.",
+                    "Тяните экран курком. Стик меняет ширину и расстояние. Для выхода нажмите «Готово».",
+                )
             }
         } else if self.cast_running {
-            "Фоновый режим включён. Нажмите «Фон», чтобы изменить звук или остановить показ."
+            tr(
+                "Background mode is on. Choose “Cast” to adjust audio or stop sharing.",
+                "Фоновый режим включён. Нажмите «Фон», чтобы изменить звук или остановить показ.",
+            )
         } else if !self.net.shared.input.load(Ordering::Relaxed) {
-            "«Фон» открывает Quest Cast. Чтобы управлять ПК, запросите ввод."
+            tr(
+                "“Cast” opens Quest Cast. Request input to control your PC.",
+                "«Фон» открывает Quest Cast. Чтобы управлять ПК, запросите ввод.",
+            )
         } else if self.natural {
-            "Щипок — щелчок. Безымянный — перемещение. Большой + мизинец — меню."
+            tr(
+                "Pinch to click. Ring finger to move. Thumb + pinky for the menu.",
+                "Щипок — щелчок. Безымянный — перемещение. Большой + мизинец — меню.",
+            )
         } else if self.tools.mode == CursorMode::Stick {
-            "Стик двигает мышь, второй прокручивает. Курок — щелчок. B / Y — меню."
+            tr(
+                "One stick moves the mouse, the other scrolls. Trigger clicks. B / Y opens the menu.",
+                "Стик двигает мышь, второй прокручивает. Курок — щелчок. B / Y — меню.",
+            )
         } else if self.tools.mode == CursorMode::Paused {
-            "Мышь приостановлена. Нажмите «Без мыши», чтобы вернуть управление."
+            tr(
+                "Mouse paused. Select “Mouse off” to restore control.",
+                "Мышь приостановлена. Нажмите «Без мыши», чтобы вернуть управление.",
+            )
         } else {
-            "«Фон» открывает Quest Cast. Курок — щелчок. B / Y — меню."
+            tr(
+                "“Cast” opens Quest Cast. Trigger clicks. B / Y opens the menu.",
+                "«Фон» открывает Quest Cast. Курок — щелчок. B / Y — меню.",
+            )
         };
         ui.add(
             egui::Label::new(
@@ -494,7 +535,8 @@ impl Room {
         if let Some(p) = self.screens.get(self.focus).copied().flatten() {
             caption(
                 ui,
-                format!(
+                trf!(
+                    "Screen {}   •   width {:.2} m   •   height {:.2} m   •   distance {:.2} m",
                     "Экран {}   •   ширина {:.2} м   •   высота {:.2} м   •   расстояние {:.2} м",
                     self.focus + 1,
                     p.size.x,
@@ -508,23 +550,26 @@ impl Room {
             if button(
                 ui,
                 if locked {
-                    "Открепить"
+                    tr("Unlock", "Открепить")
                 } else {
-                    "Закрепить"
+                    tr("Lock", "Закрепить")
                 },
                 locked,
                 168.,
             ) {
                 self.toggle_lock();
             }
-            for (redo, name) in [(false, "Отменить"), (true, "Повторить")] {
+            for (redo, name) in [
+                (false, tr("Cancel", "Отменить")),
+                (true, tr("Redo", "Повторить")),
+            ] {
                 ui.add_enabled_ui(self.desks.can_step(redo), |ui| {
                     if button(ui, name, false, 153.) {
                         self.history_step(redo);
                     }
                 });
             }
-            if button(ui, "Сбросить позиции", false, 235.) {
+            if button(ui, tr("Reset positions", "Сбросить позиции"), false, 235.) {
                 self.reset_positions(head);
             }
             self.input_mode(ui, 159.);
@@ -532,9 +577,9 @@ impl Room {
         ui.add_enabled_ui(!locked, |ui| {
             ui.horizontal(|ui| {
                 for (curve, label) in [
-                    (Curve::Flat, "Плоский"),
-                    (Curve::Gentle, "Изгиб 36°"),
-                    (Curve::Cinema, "Изгиб 66°"),
+                    (Curve::Flat, tr("Flat", "Плоский")),
+                    (Curve::Gentle, tr("Curve 36°", "Изгиб 36°")),
+                    (Curve::Cinema, tr("Curve 66°", "Изгиб 66°")),
                 ] {
                     let current = self.desks.curve(self.focus) == curve;
                     if button(ui, label, current, 168.) && !current {
@@ -544,7 +589,7 @@ impl Room {
                         self.save();
                     }
                 }
-                if button(ui, "В центр", false, 140.)
+                if button(ui, tr("Center", "В центр"), false, 140.)
                     && let Some(mut p) = self.screens[self.focus]
                 {
                     self.checkpoint();
@@ -557,17 +602,17 @@ impl Room {
                     self.pin_layout();
                     self.save();
                 }
-                if button(ui, "Двигать", self.tools.move_mode, 170.) {
+                if button(ui, tr("Move", "Двигать"), self.tools.move_mode, 170.) {
                     self.tools.move_mode = true;
                     self.close_menu();
                 }
             });
             ui.horizontal(|ui| {
                 for (name, delta, factor) in [
-                    ("Уменьшить −", Vec3::ZERO, 1. / 1.1),
-                    ("Увеличить +", Vec3::ZERO, 1.1),
-                    ("Ближе", Vec3::Z * 0.15, 1.),
-                    ("Дальше", -Vec3::Z * 0.15, 1.),
+                    (tr("Smaller −", "Уменьшить −"), Vec3::ZERO, 1. / 1.1),
+                    (tr("Larger +", "Увеличить +"), Vec3::ZERO, 1.1),
+                    (tr("Closer", "Ближе"), Vec3::Z * 0.15, 1.),
+                    (tr("Farther", "Дальше"), -Vec3::Z * 0.15, 1.),
                 ] {
                     if button(ui, name, false, 215.) {
                         self.adjust(delta, factor);
@@ -576,10 +621,10 @@ impl Room {
             });
             ui.horizontal(|ui| {
                 for (key, v) in [
-                    ("Влево", -Vec3::X),
-                    ("Вправо", Vec3::X),
-                    ("Выше", Vec3::Y),
-                    ("Ниже", -Vec3::Y),
+                    (tr("Left", "Влево"), -Vec3::X),
+                    (tr("Right", "Вправо"), Vec3::X),
+                    (tr("Higher", "Выше"), Vec3::Y),
+                    (tr("Lower", "Ниже"), -Vec3::Y),
                 ] {
                     if button(ui, key, false, 215.) {
                         self.adjust(v * 0.1, 1.);
@@ -590,11 +635,20 @@ impl Room {
         caption(
             ui,
             if locked {
-                "Положение, размер и изгиб закреплены на этом столе. Мышь работает как обычно."
+                tr(
+                    "Position, size and curve are locked in this space. The mouse stays active.",
+                    "Положение, размер и изгиб закреплены на этом столе. Мышь работает как обычно.",
+                )
             } else if self.natural {
-                "Зажмите полоску щипком и потяните. Тяните за угол или разведите руки для масштаба."
+                tr(
+                    "Pinch and drag the handle. Pull a corner or spread your hands to resize.",
+                    "Зажмите полоску щипком и потяните. Тяните за угол или разведите руки для масштаба.",
+                )
             } else {
-                "Тяните курком за полоску или за угол. Захват и стик меняют размер и расстояние."
+                tr(
+                    "Drag the handle or a corner with the trigger. Grip and stick adjust size and distance.",
+                    "Тяните курком за полоску или за угол. Захват и стик меняют размер и расстояние.",
+                )
             },
         );
     }

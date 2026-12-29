@@ -19,7 +19,7 @@ $header = Join-Path $env:USERPROFILE 'Downloads\openvr_capi.h'
 .\tools\Check.ps1 -Shaders -OpenVrHeader $header
 ```
 
-The extra checks compile the Quest shader programs, render a stereo scene off screen via ANGLE and verify OpenVR table offsets without starting SteamVR. Set `ORBIT_PREVIEW_DIR` to an empty directory outside the checkout to save test screenshots. The Quest home and Cast panel pictures also use Android UI fixtures.
+The extra checks compile the Quest shader programs, render a stereo scene off screen via ANGLE and verify OpenVR table offsets without starting SteamVR. Set `ORBIT_PREVIEW_DIR` to an empty directory outside the checkout to save test screenshots. The [gallery notes](#language-and-screenshots) cover the Android panel and the desktop examples.
 
 | Targeted check | Command or guide |
 |---|---|
@@ -31,7 +31,17 @@ The extra checks compile the Quest shader programs, render a stereo scene off sc
 
 The initial public source passed 229 regular tests on Windows, the extra ANGLE stereo test, the three-stream synthetic video test and 41 OpenVR function-table checks. Hardware tests marked `ignored` have individual prerequisites. Some can start SteamVR or interact with a connected Quest. Run them selectively in a dedicated session.
 
+## Language and screenshots
+
+The 0.6.5 checks cover the Windows launcher, the Quest renderer and an isolated x86_64 Android 15 emulator. All 232 regular tests and the two isolated language click tests passed. We also ran the ANGLE stereo test and OpenVR table checks. There was no physical Quest or game session in this release check.
+
+- Run `tools/Check.ps1` to exercise local preference storage and the EN / RU buttons. The click tests run in separate processes to keep language changes isolated from the English layout tests.
+- To regenerate the Windows and VR screenshots, set `ORBIT_PREVIEW_DIR` before running the graphics checks above. The stereo test renders `workspace.png` and `desktop-focus.png` using the Quest scene, controls and projection. The desktop textures are fictional examples drawn by [the test fixture](https://github.com/Aragam113/OrbitDesk/blob/v0.6.5/crates/quest/src/example_windows.rs). The test checks framing, the active handle and the dock. It never captures the developer's desktop.
+- The Quest home and background panels are screenshots of the Android app on a blank emulator. We switched from English to Russian and back, restarted the app after each change and tested a 360 dp window. The audio-only session kept playing synthetic PC audio through both changes. The test received no screen or microphone data from the guest. The example uses Android's system bars. Horizon OS supplies its own controls on Quest.
+
 ## Проверка на шлеме
+
+[Как переключить интерфейс на русский](../README.ru.md#как-включить-русский-язык)
 
 | Проверка | Действие | Ожидаемый результат |
 |---|---|---|

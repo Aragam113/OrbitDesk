@@ -1,5 +1,7 @@
 package local.orbitdesk.cast;
 
+import static local.orbitdesk.cast.UiText.tr;
+
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.AudioRecordingConfiguration;
@@ -31,11 +33,11 @@ final class Voice implements AutoCloseable {
     }
     static String label(long session){
         Voice v=active;
-        if(v==null||v.id!=session)return "Подключаем микрофон…";
-        if(v.state==FAILED)return "Микрофон недоступен · повторить";
-        if(!enabled(session))return "Включить микрофон Quest";
-        if(v.state==BUSY)return "Микрофон занят · выключить";
-        return "Выключить микрофон Quest";
+        if(v==null||v.id!=session)return tr("Connecting mic…", "Подключаем микрофон…");
+        if(v.state==FAILED)return tr("Mic unavailable · retry", "Микрофон недоступен · повторить");
+        if(!enabled(session))return tr("Turn on Quest mic", "Включить микрофон Quest");
+        if(v.state==BUSY)return tr("Mic busy · turn off", "Микрофон занят · выключить");
+        return tr("Turn off Quest mic", "Выключить микрофон Quest");
     }
     static void switchMic(long session,boolean on){
         Voice v=active;

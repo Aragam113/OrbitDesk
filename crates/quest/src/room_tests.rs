@@ -12,7 +12,8 @@ fn session() -> Session {
         panels: (0..3)
             .map(|id| Panel {
                 id,
-                label: ["Монитор", "Редактор кода", "Браузер"][id as usize].into(),
+                label: ["Monitor", "Code editor", "Browser"][id as usize].into(),
+                monitor: None,
                 width: 1920,
                 height: 1080,
                 fps: 60,
@@ -54,7 +55,7 @@ async fn immersive_pages_fit_and_keep_cyrillic() {
             validate(out, expected);
         }
     };
-    draw(&mut room, "Поиск");
+    draw(&mut room, "Looking for PCs");
     room.egui
         .fonts_mut(|f| assert!(f.has_glyphs(&egui::FontId::proportional(20.), "Рабочее место Ёж")));
     let peer = orbit_wire::discovery::Candidate {
@@ -63,7 +64,7 @@ async fn immersive_pages_fit_and_keep_cyrillic() {
         cert: vec![],
     };
     *room.net.shared.phase.lock() = Stage::Choose(vec![peer; 5]);
-    draw(&mut room, "Адрес ПК");
+    draw(&mut room, "PC address");
     *room.net.shared.phase.lock() = Stage::Confirm("1234 5678".into());
     draw(&mut room, "1234 5678");
     room.net.shared.handoff.store(true, Ordering::Relaxed);
@@ -72,11 +73,11 @@ async fn immersive_pages_fit_and_keep_cyrillic() {
     room.net.shared.input.store(true, Ordering::Relaxed);
     room.sync(head);
     room.menu = Some(Plane::menu(head, true));
-    draw(&mut room, "Дуга");
+    draw(&mut room, "Arc");
     for (p, name) in [
-        (Page::Spaces, "Стол 1"),
-        (Page::Keyboard, "Пробел"),
-        (Page::Preferences, "Масштаб"),
+        (Page::Spaces, "Space 1"),
+        (Page::Keyboard, "Space"),
+        (Page::Preferences, "Scale"),
     ] {
         room.tab = p;
         draw(&mut room, name);
@@ -94,7 +95,7 @@ async fn immersive_pages_fit_and_keep_cyrillic() {
     room.wide_supported = true;
     let out = room.step(head, [Hand::default(); 2], 0.014, 1.03).unwrap();
     let center = wide_center(&out).expect("Wide Motion unavailable");
-    validate(out, "Фон");
+    validate(out, "Cast");
     let plane = room.ui_plane.unwrap().0;
     let target = plane.point(Vec2::new(center.x / UI_WIDTH, center.y / UI_HEIGHT));
     let ray = Pose {
@@ -124,7 +125,7 @@ async fn immersive_pages_fit_and_keep_cyrillic() {
         .shapes
         .iter()
         .find_map(|s| match &s.shape {
-            Shape::Text(t) if t.galley.text() == "Только руки" => {
+            Shape::Text(t) if t.galley.text() == "Hands only" => {
                 Some(t.visual_bounding_rect().center())
             }
             _ => None,
@@ -152,7 +153,7 @@ async fn immersive_pages_fit_and_keep_cyrillic() {
     assert!(room.settings.vr_hands_only);
     assert!(!room.show_cast && !room.settings.vr_wide);
     room.wide_supported = false;
-    draw(&mut room, "Только руки");
+    draw(&mut room, "Hands only");
 }
 #[tokio::test]
 async fn cast_panel_button_reaches_android_once_without_quitting_or_mirroring() {
@@ -175,7 +176,7 @@ async fn cast_panel_button_reaches_android_once_without_quitting_or_mirroring() 
             .iter()
             .find_map(|s| {
                 if let Shape::Text(t) = &s.shape {
-                    (t.galley.text() == "Фон").then_some(t.visual_bounding_rect().center())
+                    (t.galley.text() == "Cast").then_some(t.visual_bounding_rect().center())
                 } else {
                     None
                 }
@@ -376,19 +377,9 @@ async fn whole_address_via_trigger_and_face_button() {
         .collect::<Vec<_>>();
     preview.draw(&room.egui, initial, [1440, 930], None);
     let mut now = 1.;
-    for (i, key) in [
-        "4",
-        "Очистить",
-        "192.168.",
-        "0",
-        ".",
-        "4",
-        "4",
-        "Стереть",
-        "2",
-    ]
-    .iter()
-    .enumerate()
+    for (i, key) in ["4", "Clear", "192.168.", "0", ".", "4", "4", "Delete", "2"]
+        .iter()
+        .enumerate()
     {
         let (_, pos) = keys
             .iter()
@@ -464,7 +455,7 @@ async fn headset_control_panels() {
                 validate(out.clone(), "Ctrl+V");
             }
             if page == Page::Network {
-                validate(out.clone(), "Экономия");
+                validate(out.clone(), "Saver");
             }
             preview.draw(&room.egui, out, [1440, 930], (i == 2).then_some(name));
         }
@@ -478,10 +469,10 @@ async fn headset_control_panels() {
     let out = room
         .step(head, [Hand::default(), natural], 0.014, 2.)
         .unwrap();
-    validate(out, "Указательный");
+    validate(out, "Index");
 }
 
-fn live_room(enable_input: bool) -> Room {
+pub(super) fn live_room(enable_input: bool) -> Room {
     let mut room = Room::new(tokio::runtime::Handle::current(), None);
     room.xr_available = true;
     *room.net.shared.phase.lock() = Stage::Live(session());
@@ -502,12 +493,66 @@ fn aimed(origin: Vec3, destination: Vec3) -> Hand {
     }
 }
 #[tokio::test]
+#[ignore = "changes the process language, run in isolation via tools/Check.ps1"]
+async fn language_toggle_from_vr_keeps_keyboard_and_layout_independent() {
+    let root = std::env::temp_dir().join(format!("orbit-quest-language-{}", std::process::id()));
+    let path = root.join("view.json");
+    let head = Pose::default();
+    let mut room = live_room(true);
+    room.path = Some(path.clone());
+    room.menu = Some(Plane::menu(head, true));
+    room.tab = Page::Preferences;
+    room.ru = false;
+    let mut time = 1.;
+    for (choice, label, file) in [("RU", "Параметры", "ru"), ("EN", "Settings", "en")] {
+        let out = room.step(head, [Hand::default(); 2], 0.014, time).unwrap();
+        let center = out
+            .shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                Shape::Text(t) if t.galley.text() == choice => {
+                    Some(t.visual_bounding_rect().center())
+                }
+                _ => None,
+            })
+            .expect("language missing from VR settings");
+        let target = room
+            .ui_plane
+            .unwrap()
+            .0
+            .point(Vec2::new(center.x / UI_WIDTH, center.y / UI_HEIGHT));
+        for trigger in [0., 0., 0.95, 0.95, 0.95, 0., 0.] {
+            time += 0.014;
+            let mut hand = aimed(Vec3::ZERO, target);
+            hand.trigger = trigger;
+            let _ = room.step(head, [Hand::default(), hand], 0.014, time);
+        }
+        time += 0.014;
+        validate(
+            room.step(head, [Hand::default(); 2], 0.014, time).unwrap(),
+            label,
+        );
+        assert_eq!(
+            std::fs::read_to_string(root.join("ui-language")).unwrap(),
+            file
+        );
+        assert!(!room.ru && !room.quit && !room.show_cast);
+        assert!(room.manifest.is_some());
+        assert!(
+            !path.exists(),
+            "language changes cannot rewrite the user's workspace"
+        );
+    }
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
 async fn dock_scale_controls_and_return_to_menu_without_pc_input() {
     let mut room = live_room(false);
     let head = Pose::default();
     let mut preview = headless::Preview::default();
     let mut time = 0.;
-    for (i, key) in ["+", "−", "В XR", "Меню"].iter().enumerate() {
+    for (i, key) in ["+", "−", "Enter XR", "Menu"].iter().enumerate() {
         let out = room.step(head, [Hand::default(); 2], 0.014, time).unwrap();
         time += 0.014;
         let dock = room.ui_plane.expect("quick bar").0;
@@ -515,6 +560,11 @@ async fn dock_scale_controls_and_return_to_menu_without_pc_input() {
         for s in &out.shapes {
             if let Shape::Text(t) = &s.shape {
                 let rect = t.visual_bounding_rect();
+                assert!(
+                    !t.galley.elided,
+                    "truncated dock label: {}",
+                    t.galley.text()
+                );
                 assert!(
                     rect.bottom() <= DOCK_HEIGHT && rect.right() <= UI_WIDTH,
                     "{} cropped {rect:?}",
@@ -816,7 +866,7 @@ async fn training_cards_and_controls_fit_both_stages() {
     room.sync(head);
     *room.net.shared.phase.lock() = Stage::Choose(vec![]);
     let out = room.step(head, [Hand::default(); 2], 0.014, 1.).unwrap();
-    validate(out, "Тренировка без ПК");
+    validate(out, "Practice offline");
     room.train();
     room.sync(head);
     let ctx = egui::Context::default();
@@ -846,7 +896,7 @@ async fn training_cards_and_controls_fit_both_stages() {
     ] {
         room.tab = page;
         let out = room.step(head, [Hand::default(); 2], 0.014, 2.).unwrap();
-        validate(out, "К поиску");
+        validate(out, "Find PC");
     }
 }
 #[test]
@@ -1053,7 +1103,7 @@ async fn view_file_survives_training_without_saving_typed_text_or_ips() {
     room.save();
     let data = std::fs::read_to_string(&file).unwrap();
     assert!(data.contains("0.53") && data.contains("Gentle"));
-    assert!(!data.contains(&room.ip) && !data.contains("Монитор"));
+    assert!(!data.contains(&room.ip) && !data.contains("Monitor"));
     assert!(!file.with_extension("json.tmp").exists());
     *room.net.shared.phase.lock() = Stage::Choose(vec![]);
     room.sync(Pose::default());
@@ -1085,7 +1135,7 @@ async fn one_tap_pcvr_from_the_dock_restores_xr_and_room_coordinates() {
         let out = room
             .step(head, [Hand::default(); 2], 0.014, pass as f64 * 0.014)
             .unwrap();
-        validate(out.clone(), "Компьютер найден");
+        validate(out.clone(), "PC found");
         preview.draw(
             &room.egui,
             out,
@@ -1099,7 +1149,7 @@ async fn one_tap_pcvr_from_the_dock_restores_xr_and_room_coordinates() {
         let out = room
             .step(head, [Hand::default(); 2], 0.014, 0.2 + pass as f64 * 0.014)
             .unwrap();
-        validate(out.clone(), "Рабочий стол");
+        validate(out.clone(), "Desktop");
         validate(out.clone(), "SteamVR");
         preview.draw(
             &room.egui,
@@ -1118,7 +1168,7 @@ async fn one_tap_pcvr_from_the_dock_restores_xr_and_room_coordinates() {
                 0.35 + pass as f64 * 0.014,
             )
             .unwrap();
-        validate(out.clone(), "ПК найден");
+        validate(out.clone(), "PC found");
         assert!(
             !out.shapes.iter().any(
                 |s| matches!(&s.shape,Shape::Text(t) if t.galley.text().contains("1234 5678"))
@@ -1165,6 +1215,7 @@ async fn one_tap_pcvr_from_the_dock_restores_xr_and_room_coordinates() {
             height: orbit_pcvr::HEIGHT as u16,
             fps: 72,
             label: "SteamVR".into(),
+            monitor: None,
             bitrate_kbps: 56000,
         }],
         input: false,
@@ -1191,7 +1242,7 @@ async fn one_tap_pcvr_from_the_dock_restores_xr_and_room_coordinates() {
     }
     room.net.shared.offer.store(true, Ordering::Release);
     let out = room.step(turned, [Hand::default(); 2], 0.014, 1.3).unwrap();
-    validate(out, "Открыть SteamVR?");
+    validate(out, "Open SteamVR?");
     assert!(!room.net.shared.pcvr.load(Ordering::Acquire));
 }
 
@@ -1249,7 +1300,7 @@ async fn game_alignment_gaze_operates_the_live_panel_and_strip() {
     };
     draw(&mut room, head, None);
     let o = draw(&mut room, head, Some("hand-alignment"));
-    validate(o.clone(), "Совместить");
+    validate(o.clone(), "Align");
     let plus = locate(&room, &o, "+");
     room.alignment.down = true;
     draw(&mut room, plus, None);
@@ -1257,27 +1308,27 @@ async fn game_alignment_gaze_operates_the_live_panel_and_strip() {
     room.alignment.down = false;
     let o = draw(&mut room, plus, None);
     assert_eq!(room.alignment.draft.profile().hands[0].mm[2], -5.);
-    let rotate = locate(&room, &o, "Поворот");
+    let rotate = locate(&room, &o, "Rotation");
     room.alignment.down = true;
     draw(&mut room, rotate, None);
     room.alignment.down = false;
     assert!(room.alignment.turn_page);
     let o = draw(&mut room, head, Some("hand-turn"));
-    validate(o.clone(), "Усиление поворота");
+    validate(o.clone(), "Rotation gain");
     let boost = locate(&room, &o, "1,5×");
     room.alignment.down = true;
     draw(&mut room, boost, None);
     room.alignment.down = false;
     assert_eq!(room.alignment.mode, Mode::Centre);
     let o = draw(&mut room, head, Some("hand-centre"));
-    validate(o.clone(), "в удобной позе");
-    let back = locate(&room, &o, "Отмена");
+    validate(o.clone(), "comfortably");
+    let back = locate(&room, &o, "Cancel");
     room.alignment.down = true;
     draw(&mut room, back, None);
     room.alignment.down = false;
     assert_eq!(room.alignment.mode, Mode::Edit);
     let o = draw(&mut room, head, None);
-    let axes = locate(&room, &o, "Ладонь");
+    let axes = locate(&room, &o, "Palm");
     room.alignment.down = true;
     draw(&mut room, axes, None);
     room.alignment.down = false;
@@ -1290,7 +1341,7 @@ async fn game_alignment_gaze_operates_the_live_panel_and_strip() {
             .all(|t| t.palm_axes)
     );
     let o = draw(&mut room, head, None);
-    let reset = locate(&room, &o, "Сброс угла");
+    let reset = locate(&room, &o, "Reset angle");
     room.alignment.down = true;
     draw(&mut room, reset, None);
     room.alignment.down = false;
@@ -1350,7 +1401,7 @@ async fn game_alignment_gaze_operates_the_live_panel_and_strip() {
     let o = draw(&mut room, head, Some("hand-turn-live"));
     validate(o.clone(), "30°  /  44°");
     validate(o.clone(), "45°  /  64°");
-    let angle = locate(&room, &o, "Только угол");
+    let angle = locate(&room, &o, "Angle only");
     room.alignment.down = true;
     draw(&mut room, angle, None);
     room.alignment.down = false;
@@ -1358,37 +1409,37 @@ async fn game_alignment_gaze_operates_the_live_panel_and_strip() {
     room.alignment.mode = Mode::Match;
     room.alignment.ready = true;
     let o = draw(&mut room, head, Some("hand-angle-only"));
-    validate(o.clone(), "Повторите наклон");
-    let cancel = locate(&room, &o, "Отмена");
+    validate(o.clone(), "Match your wrist");
+    let cancel = locate(&room, &o, "Cancel");
     room.alignment.down = true;
     draw(&mut room, cancel, None);
     room.alignment.down = false;
     assert_eq!(room.alignment.mode, Mode::Edit);
     let o = draw(&mut room, head, None);
-    let position = locate(&room, &o, "Положение");
+    let position = locate(&room, &o, "Position");
     room.alignment.down = true;
     draw(&mut room, position, None);
     room.alignment.down = false;
     assert!(!room.alignment.turn_page);
     let o = draw(&mut room, head, None);
-    let start = locate(&room, &o, "Совместить");
+    let start = locate(&room, &o, "Align");
     room.alignment.down = true;
     draw(&mut room, start, None);
     room.alignment.down = false;
     assert_eq!(room.alignment.mode, Mode::Settle);
     let o = draw(&mut room, head, Some("hand-settle"));
-    validate(o, "Раскройте");
+    validate(o, "Open");
     room.alignment.mode = Mode::Match;
     room.alignment.ready = true;
     let o = draw(&mut room, head, Some("hand-match"));
-    validate(o.clone(), "Совпало");
-    let cancel = locate(&room, &o, "Отмена");
+    validate(o.clone(), "Aligned");
+    let cancel = locate(&room, &o, "Cancel");
     room.alignment.down = true;
     draw(&mut room, cancel, None);
     room.alignment.down = false;
     assert_eq!(room.alignment.mode, Mode::Edit);
     let o = draw(&mut room, head, None);
-    let save = locate(&room, &o, "Сохранить");
+    let save = locate(&room, &o, "Save");
     room.alignment.down = true;
     draw(&mut room, save, None);
     assert!(!room.alignment.active);

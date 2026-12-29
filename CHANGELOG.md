@@ -1,5 +1,14 @@
 # Release notes
 
+## [0.6.5](https://github.com/Aragam113/OrbitDesk/releases/tag/v0.6.5) · Quest build 21
+
+- OrbitDesk starts in English. Use **EN / RU** in the Windows sidebar and on Quest above the mode cards or under **B/Y → Settings**. Each device remembers its choice.
+- Cast shares the headset preference with the VR menus. Change language during a session without restarting the audio service or changing your keyboard layout.
+- The [gallery](README.md) shows a three-screen setup and a single curved monitor with the move and resize handles. The Quest renderer draws sample desktop content.
+- On both devices, update to 0.6.5 to see the language controls. Existing layouts stay in place. The Windows ZIP includes the matching Quest APK.
+
+[Инструкция на русском](README.ru.md#как-включить-русский-язык) · [Test coverage](docs/TESTING.md#language-and-screenshots) · [Checksums and signing](SECURITY.md#verify-a-download)
+
 ## [0.6.4](https://github.com/Aragam113/OrbitDesk/releases/tag/v0.6.4) · Quest build 20
 
 First public preview for Windows x64 and Meta Quest.

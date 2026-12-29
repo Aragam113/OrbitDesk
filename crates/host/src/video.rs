@@ -1,5 +1,7 @@
 //! Capture and encoding. All devices and external children are scoped to one
 //! approved session. A generation starts with a self-contained key picture.
+use orbit_wire::language::tr;
+use orbit_wire::trf;
 #[path = "gpu.rs"]
 mod gpu;
 use crate::flow::{Decision, Window};
@@ -72,6 +74,7 @@ impl Plan {
         Panel {
             id: id as u8,
             label: source.label.clone(),
+            monitor: source.monitor(),
             width: even(r.width),
             height: even(r.height),
             fps: if id == 0 { fps } else { fps.min(30) },
@@ -180,7 +183,10 @@ fn encode_frames(
             continue;
         }
         if b.len() > MAX_VIDEO {
-            bail!("Кадр больше лимита. Уменьшите разрешение.")
+            bail!(tr(
+                "Frame too large. Lower the resolution.",
+                "Кадр больше лимита. Уменьшите разрешение."
+            ))
         }
         if tx.try_send((key, b.into())).is_err() {
             request_i = true
@@ -358,7 +364,10 @@ impl AnnexB {
         }
         ensure!(
             self.buf.len() <= MAX_VIDEO,
-            "FFmpeg: нет разделителя кадров H.264 или кадр слишком большой"
+            tr(
+                "FFmpeg returned a missing H.264 frame delimiter or an oversized frame",
+                "FFmpeg: нет разделителя кадров H.264 или кадр слишком большой"
+            )
         );
         Ok(frames)
     }
@@ -398,8 +407,14 @@ async fn hardware(plan: &Plan, tx: mpsc::Sender<Picture>) -> Result<()> {
     if gpu::enabled(plan) {
         return gpu::run(plan, tx).await;
     }
-    let path = plan.ffmpeg.as_ref().context("Выберите ffmpeg.exe")?;
-    ensure!(path.is_absolute() && path.is_file(), "Не найден ffmpeg.exe");
+    let path = plan
+        .ffmpeg
+        .as_ref()
+        .context(tr("Choose ffmpeg.exe", "Выберите ffmpeg.exe"))?;
+    ensure!(
+        path.is_absolute() && path.is_file(),
+        tr("ffmpeg.exe not found", "Не найден ffmpeg.exe")
+    );
     let mut child = Command::new(path)
         .args(cli(plan))
         .stdin(Stdio::null())
@@ -429,13 +444,15 @@ async fn hardware(plan: &Plan, tx: mpsc::Sender<Picture>) -> Result<()> {
     loop {
         let n = timeout(Duration::from_secs(5), out.read(&mut chunk))
             .await
-            .context("Нет кадров FFmpeg")??;
+            .context(tr("No FFmpeg frames", "Нет кадров FFmpeg"))??;
         if n == 0 {
             let _ = child.kill().await;
             let info = diagnostics.await.unwrap_or_default();
             bail!(
                 "FFmpeg: {}",
-                info.lines().next().unwrap_or("поток завершён")
+                info.lines()
+                    .next()
+                    .unwrap_or(tr("stream ended", "поток завершён"))
             )
         }
         for (idr, bytes) in parser.push(&chunk[..n])? {
@@ -606,7 +623,7 @@ pub async fn run(
                 changed=pause.changed()=>{changed?;break}
                 changed=policy.changed()=>{changed?;break}
                 result=&mut process=>{
-                    let err=result.err().map(|e|e.to_string()).unwrap_or("Захват остановлен".into());
+                    let err=result.err().map(|e|e.to_string()).unwrap_or(tr("Capture stopped", "Захват остановлен").into());
                     if plan.source.current().is_none(){break;}
                     if plan.backend==Backend::Cpu{
                         failures+=1;
@@ -623,11 +640,11 @@ pub async fn run(
                         break;
                     }
                     if gpu::enabled(&plan) {
-                        stats.lock().warning=format!("{} • повтор через GDI + NVENC",err);
+                        stats.lock().warning=trf!("{} • retrying via GDI + NVENC", "{} • повтор через GDI + NVENC",err);
                         plan.graphics_capture=false;
                         break
                     }
-                    stats.lock().warning=format!("{} • переход на OpenH264",err);
+                    stats.lock().warning=trf!("{} • switching to OpenH264", "{} • переход на OpenH264",err);
                     plan.backend=Backend::Cpu;break
                 }
                 _=health.tick()=>{
@@ -639,13 +656,13 @@ pub async fn run(
                     }
                     if last.elapsed()>Duration::from_secs(6) && !gpu::enabled(&plan){
                         if plan.backend==Backend::Cpu{
-                            {let mut s=stats.lock();s.issue=Some(Interruption::Capture);s.warning="Нет кадров от кодировщика".into();}
+                            {let mut s=stats.lock();s.issue=Some(Interruption::Capture);s.warning=tr("No encoder frames", "Нет кадров от кодировщика").into();}
                             gate.change(generation,Err(Interruption::Capture)).await?;
                             reset(&mut stream);
                             rx.close();
                             return std::future::pending().await;
                         }
-                        stats.lock().warning="Нет кадров от FFmpeg • переход на OpenH264".into();
+                        stats.lock().warning=tr("No frames from FFmpeg • switching to OpenH264", "Нет кадров от FFmpeg • переход на OpenH264").into();
                         plan.backend=Backend::Cpu;break
                     }
                 }
@@ -742,6 +759,7 @@ mod tests {
         let panel = Panel {
             id: 0,
             label: "test".into(),
+            monitor: None,
             width: 320,
             height: 180,
             fps: 30,

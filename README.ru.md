@@ -4,19 +4,32 @@
 
 OrbitDesk — бесплатный **виртуальный рабочий стол для Meta Quest 3** с открытым исходным кодом. Размести в шлеме до трёх мониторов или окон Windows и переключайся на игры SteamVR по Wi-Fi. Во время автономной игры на Quest можно показывать экран на ПК и разговаривать в Discord через микрофон шлема.
 
-**[Скачать для Windows и Quest](https://github.com/Aragam113/OrbitDesk/releases/download/v0.6.4/OrbitDesk-0.6.4-Windows.zip)** · [Только APK](https://github.com/Aragam113/OrbitDesk/releases/download/v0.6.4/OrbitDesk-Quest.apk) · [Описание и контрольные суммы](https://github.com/Aragam113/OrbitDesk/releases/tag/v0.6.4)
+**[Скачать для Windows и Quest](https://github.com/Aragam113/OrbitDesk/releases/download/v0.6.5/OrbitDesk-0.6.5-Windows.zip)** · [Только APK](https://github.com/Aragam113/OrbitDesk/releases/download/v0.6.5/OrbitDesk-Quest.apk) · [Описание и контрольные суммы](https://github.com/Aragam113/OrbitDesk/releases/tag/v0.6.5)
 
-**0.6.4, сборка 20** · Windows x64 · Horizon OS v69 и новее · Для игр SteamVR нужна NVIDIA с NVENC
+**0.6.5, сборка 21** · Windows x64 · Horizon OS v69 и новее · Для игр SteamVR нужна NVIDIA с NVENC
 
-![Тренировочная комната с тремя экранами](docs/preview/scene.png)
+![Рабочий стол Windows, браузер и редактор кода на трёх экранах OrbitDesk](docs/preview/workspace.png)
 
-В ZIP уже есть лаунчер, драйвер SteamVR и APK для шлема. Для рабочего стола хватит встроенного кодировщика OpenH264. Эту тестовую версию проверяли на Quest 3. Интерфейс на русском, подписка и аккаунт OrbitDesk не нужны.
+*Так выглядит сеанс с тремя экранами в рендерере Quest. Подсвеченный уголок меняет размер центрального монитора. Содержимое окон демонстрационное.*
+
+В ZIP уже есть лаунчер, драйвер SteamVR и APK для шлема. Для рабочего стола хватит встроенного кодировщика OpenH264. Подписка и аккаунт OrbitDesk не нужны. [Что проверили для этой версии](docs/TESTING.md#language-and-screenshots).
+
+## Как включить русский язык
+
+При первом запуске на обоих устройствах выбран английский. Выбери **RU** в каждом приложении, где нужен русский. Чтобы вернуться к английскому, нажми **EN**.
+
+| На ПК | На Quest |
+| --- | --- |
+| [![Переключатель под вкладками лаунчера](docs/preview/welcome.png)](docs/preview/welcome.png) | [![Переключатель над выбором режима на Quest](docs/preview/quest-home.png)](docs/preview/quest-home.png) |
+| Кнопки **EN / RU** находятся слева под вкладками. | Нажми **RU** над выбором режима или в VR через **B/Y → Settings**. |
+
+ПК и шлем запоминают язык отдельно. На Quest он общий для VR и фонового режима. Раскладка виртуальной клавиатуры не меняется. Дальше в инструкции указаны названия кнопок после выбора **RU**.
 
 Если Windows сообщает об отсутствии VCRUNTIME140 или MSVCP140, установи [Microsoft Visual C++ Redistributable для x64](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170).
 
 ## Установка с нуля
 
-1. **Распакуй [ZIP для Windows](https://github.com/Aragam113/OrbitDesk/releases/download/v0.6.4/OrbitDesk-0.6.4-Windows.zip)** в постоянную папку. Внутри уже есть APK и драйвер SteamVR. Сохрани структуру папок. У EXE и DLL нет подписи Windows. Перед запуском сравни контрольную сумму ZIP с [SHA256SUMS.txt](https://github.com/Aragam113/OrbitDesk/releases/download/v0.6.4/SHA256SUMS.txt).
+1. **Распакуй [ZIP для Windows](https://github.com/Aragam113/OrbitDesk/releases/download/v0.6.5/OrbitDesk-0.6.5-Windows.zip)** в постоянную папку. Внутри уже есть APK и драйвер SteamVR. Сохрани структуру папок. У EXE и DLL нет подписи Windows. Перед запуском сравни контрольную сумму ZIP с [SHA256SUMS.txt](https://github.com/Aragam113/OrbitDesk/releases/download/v0.6.5/SHA256SUMS.txt).
 2. **Подготовь Quest.** Включи режим разработчика по [инструкции Meta](https://developers.meta.com/horizon/documentation/native/android/mobile-device-setup/). Скачай [Android SDK Platform-Tools для Windows](https://developer.android.com/tools/releases/platform-tools). Для кнопки установки распакуй папку `platform-tools` в `%LOCALAPPDATA%\Android\Sdk`. Подойдёт и каталог SDK из `ANDROID_HOME` или `ANDROID_SDK_ROOT`. Android Studio не требуется.
 3. **Установи приложение.** Подключи один Quest по USB кабелем с передачей данных. В шлеме подтверди отладку для своего ПК. Запусти `OrbitDesk\dist\OrbitDesk.exe` и выбери **Установка → Обновить Quest по USB**. После установки отключи кабель.
 4. **Выбери экраны.** Подключи устройства к одной доверенной сети. Для ПК предпочтителен Ethernet, для Quest — Wi-Fi 5 ГГц или выше. В разделе **Рабочий стол** выбери окна или мониторы, нажми **Применить**. На **Главной** нажми **Подключить Quest**, если поиск ещё не начался.
@@ -28,7 +41,7 @@ OrbitDesk — бесплатный **виртуальный рабочий ст�
 В папке загрузки выполни в PowerShell
 
 ```powershell
-Get-FileHash .\OrbitDesk-0.6.4-Windows.zip -Algorithm SHA256
+Get-FileHash .\OrbitDesk-0.6.5-Windows.zip -Algorithm SHA256
 ```
 
 Сравни все символы с записью для этого файла в списке сумм. Если ADB уже в PATH, из распакованной папки `OrbitDesk` можно выполнить
@@ -42,13 +55,15 @@ adb -d install -r .\dist\OrbitDesk-Quest.apk
 
 </details>
 
-![Выбор рабочего стола и фонового режима в Quest](docs/preview/quest-home.png)
-
 ## Три сценария
 
 ### Работа за мониторами
 
 Потяни нижнюю полоску, чтобы передвинуть окно. Потяни угол, чтобы изменить размер. **B/Y** или щипок большим пальцем и мизинцем открывает меню. В разделе **Столы** можно сохранить три расположения экранов. Кнопка **В XR** включает обзор комнаты, если он доступен.
+
+![Один изогнутый монитор, Проводник и подсвеченная ручка перемещения](docs/preview/desktop-focus.png)
+
+*В разделе «Экраны» выбери «Один экран», чтобы сосредоточиться на одном мониторе. Для возврата к боковым экранам выбери «Студия».*
 
 Для старта хватит встроенного OpenH264. Аппаратное кодирование рабочего стола через NVENC, AMF или Quick Sync требует подходящей сборки FFmpeg. [Кнопки, жесты и виртуальная клавиатура](docs/CONTROLS.md).
 

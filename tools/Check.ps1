@@ -8,6 +8,9 @@ try {
     Invoke-OrbitTool cargo @('fmt','--all','--','--check')
     Invoke-OrbitTool cargo @('clippy','--workspace','--all-targets','--locked','--','-D','warnings')
     Invoke-OrbitTool cargo @('test','--workspace','--lib','--bins','--locked')
+    # These click tests change a process-wide UI preference. Run each in its
+    # own test binary, separate from the default English layout checks.
+    Invoke-OrbitTool cargo @('test','--locked','-p','orbit-host','-p','orbit-quest','--lib','--bins','language_toggle','--','--ignored','--test-threads=1')
     if (!$SkipQuest) {
         Invoke-OrbitTool cargo @('clippy','--locked','-p','orbit-cast','--lib','--target','aarch64-linux-android','--','-D','warnings')
         Invoke-OrbitTool cargo @('clippy','--locked','-p','orbit-quest','--target','aarch64-linux-android','--','-D','warnings')

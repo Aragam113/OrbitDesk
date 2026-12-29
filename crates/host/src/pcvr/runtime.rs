@@ -2,6 +2,8 @@
 //! another vendor's entry. Register only the folder beside this executable.
 use crate::tools::local_executable;
 use anyhow::{Context, Result, bail, ensure};
+use orbit_wire::language::tr;
+use orbit_wire::trf;
 use serde::Deserialize;
 use std::{
     os::windows::process::CommandExt,
@@ -65,13 +67,14 @@ pub fn detect() -> Result<Runtime> {
     let app = std::env::current_exe()?;
     let package = app
         .parent()
-        .context("Нет папки приложения")?
+        .context(tr("App folder not found", "Нет папки приложения"))?
         .join("orbitdesk");
     let file = PathBuf::from(std::env::var_os("LOCALAPPDATA").context("LOCALAPPDATA")?)
         .join(r"openvr\openvrpaths.vrpath");
-    let p: Paths = serde_json::from_slice(
-        &std::fs::read(file).context("Один раз запустите SteamVR из библиотеки Steam")?,
-    )?;
+    let p: Paths = serde_json::from_slice(&std::fs::read(file).context(tr(
+        "Launch SteamVR once from the Steam library",
+        "Один раз запустите SteamVR из библиотеки Steam",
+    ))?)?;
     let root = p
         .runtime
         .into_iter()
@@ -79,7 +82,10 @@ pub fn detect() -> Result<Runtime> {
             local_executable(&r.join(r"bin\win64\vrpathreg.exe"), &["vrpathreg.exe"])
                 && r.join(r"bin\win64\vrserver.exe").is_file()
         })
-        .context("Не найден SteamVR для Windows x64")?;
+        .context(tr(
+            "SteamVR for Windows x64 not found",
+            "Не найден SteamVR для Windows x64",
+        ))?;
     let mut installed = false;
     let mut different = false;
     for dir in p.external_drivers.unwrap_or_default() {
@@ -133,16 +139,31 @@ impl Runtime {
     pub fn ready(&self) -> Result<()> {
         ensure!(
             self.present(),
-            "Положите папку orbitdesk из архива рядом с OrbitDesk.exe"
+            tr(
+                "Place the orbitdesk folder from the archive next to OrbitDesk.exe",
+                "Положите папку orbitdesk из архива рядом с OrbitDesk.exe"
+            )
         );
         ensure!(
             !self.different,
-            "Уже есть другой экземпляр драйвера OrbitDesk. Откройте приложение из его папки."
+            tr(
+                "Another OrbitDesk driver is registered. Open the app in its folder.",
+                "Уже есть другой экземпляр драйвера OrbitDesk. Откройте приложение из его папки."
+            )
         );
-        ensure!(self.installed, "Сначала добавьте драйвер OrbitDesk");
+        ensure!(
+            self.installed,
+            tr(
+                "Add the OrbitDesk driver first",
+                "Сначала добавьте драйвер OrbitDesk"
+            )
+        );
         ensure!(
             !self.disabled,
-            "Включите OrbitDesk в SteamVR → Запуск и завершение → Управление дополнениями"
+            tr(
+                "Enable OrbitDesk under SteamVR → Startup / Shutdown → Manage Add-ons",
+                "Включите OrbitDesk в SteamVR → Запуск и завершение → Управление дополнениями"
+            )
         );
         Ok(())
     }
@@ -150,10 +171,16 @@ impl Runtime {
         if install {
             ensure!(
                 self.present() && !self.different,
-                "Проверьте папку драйвера и другие копии OrbitDesk"
+                tr(
+                    "Check the driver folder and other copies of OrbitDesk",
+                    "Проверьте папку драйвера и другие копии OrbitDesk"
+                )
             );
         }
-        ensure!(self.installed != install, "Обновите статус драйвера");
+        ensure!(
+            self.installed != install,
+            tr("Refresh driver status", "Обновите статус драйвера")
+        );
         let reg = self.root.join(r"bin\win64\vrpathreg.exe");
         let result = Command::new(&reg)
             .current_dir(reg.parent().unwrap())
@@ -162,11 +189,18 @@ impl Runtime {
             .arg(&self.package)
             .output()?;
         if !result.status.success() {
-            bail!("vrpathreg завершился с кодом {}", result.status)
+            bail!(trf!(
+                "vrpathreg exited with code {}",
+                "vrpathreg завершился с кодом {}",
+                result.status
+            ))
         }
         ensure!(
             detect()?.installed == install,
-            "SteamVR не подтвердил изменение"
+            tr(
+                "SteamVR did not confirm the change",
+                "SteamVR не подтвердил изменение"
+            )
         );
         Ok(())
     }

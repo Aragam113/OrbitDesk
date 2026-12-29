@@ -67,6 +67,7 @@ fn session() -> Session {
         panels: vec![Panel {
             id: 0,
             label: "Synthetic".into(),
+            monitor: None,
             width: WIDTH as u16,
             height: HEIGHT as u16,
             fps: HZ as u8,

@@ -1,5 +1,7 @@
 //! The normal path never needs the driver, capture or networking preferences.
 use super::*;
+use orbit_wire::language::tr;
+use orbit_wire::trf;
 
 struct Overview {
     phase: Phase,
@@ -42,7 +44,8 @@ impl Desk {
                 let m = m.lock();
                 v.optical = m.optical;
                 if v.gaming && !v.paused && m.received_kbps > 0 {
-                    v.video = format!(
+                    v.video = trf!(
+                        "{}   •   received {:.1} Mbps   •   target {} Mbps   •   hands tracked {}",
                         "{}   •   приём {:.1} Мбит/с   •   цель {} Мбит/с   •   рук в кадре {}",
                         m.encoder,
                         m.received_kbps as f32 / 1000.,
@@ -70,9 +73,13 @@ impl Desk {
             {
                 s.requested_mode = Some(game);
                 self.notice = if game {
-                    "Подтвердите переход в SteamVR в шлеме".into()
+                    tr(
+                        "Confirm the switch to SteamVR in your headset",
+                        "Подтвердите переход в SteamVR в шлеме",
+                    )
+                    .into()
                 } else {
-                    "Возвращаю мониторы…".into()
+                    tr("Restoring monitors…", "Возвращаю мониторы…").into()
                 };
             }
         }
@@ -89,16 +96,25 @@ impl Desk {
         ui.vertical_centered(|ui| {
             ui.label(
                 RichText::new(if s.quick {
-                    "Подключить Quest?"
+                    tr("Connect Quest?", "Подключить Quest?")
                 } else {
-                    "Сверьте код в Quest"
+                    tr("Check the code on Quest", "Сверьте код в Quest")
                 })
                 .size(30.)
                 .strong(),
             );
-            label(ui, format!("Запрос подключения от {ip}"));
+            label(
+                ui,
+                trf!("Connection request from {ip}", "Запрос подключения от {ip}"),
+            );
             if s.quick {
-                label(ui, "Разрешайте показ только по своему запросу из шлема.");
+                label(
+                    ui,
+                    tr(
+                        "Only allow sharing if you started this connection on your headset.",
+                        "Разрешайте показ только по своему запросу из шлема.",
+                    ),
+                );
             } else {
                 ui.label(RichText::new(code).monospace().size(57.).color(GREEN));
             }
@@ -108,19 +124,31 @@ impl Desk {
             if !s.pcvr {
                 source_summary(ui, &self.selected);
                 if ui
-                    .checkbox(&mut self.input, "Разрешить мышь и клавиатуру")
+                    .checkbox(
+                        &mut self.input,
+                        tr("Allow mouse and keyboard", "Разрешить мышь и клавиатуру"),
+                    )
                     .changed()
                 {
                     h.input.send_replace(self.input);
                 }
             }
             if s.game_available {
-                ui.checkbox(&mut s.allow_game, "Разрешить переключение в SteamVR");
+                ui.checkbox(
+                    &mut s.allow_game,
+                    tr(
+                        "Allow switching to SteamVR",
+                        "Разрешить переключение в SteamVR",
+                    ),
+                );
             }
             if s.pcvr || s.allow_game {
                 label(
                     ui,
-                    "В SteamVR ПК получит движения шлема, контроллеров и суставов рук.",
+                    tr(
+                        "In SteamVR the PC receives headset, controller and hand joint movements.",
+                        "В SteamVR ПК получит движения шлема, контроллеров и суставов рук.",
+                    ),
                 );
             }
         });
@@ -136,9 +164,9 @@ impl Desk {
                     [220., 46.],
                     egui::Button::new(
                         RichText::new(if s.quick {
-                            "Разрешить показ"
+                            tr("Allow sharing", "Разрешить показ")
                         } else {
-                            "Код совпадает"
+                            tr("Codes match", "Код совпадает")
                         })
                         .strong()
                         .color(BG)
@@ -151,7 +179,7 @@ impl Desk {
             let reject = ui
                 .add_sized(
                     [144., 46.],
-                    egui::Button::new("Отклонить").corner_radius(10),
+                    egui::Button::new(tr("Decline", "Отклонить")).corner_radius(10),
                 )
                 .clicked();
             if (approve || reject)
@@ -176,12 +204,12 @@ impl Desk {
         let spacing = if compact { 18 } else { 28 };
         egui::CentralPanel::default().frame(Frame::new().fill(BG).inner_margin(spacing)).show(ctx,|ui|{
             ui.horizontal(|ui|{
-                ui.heading(if pairing {"Подключение Quest"} else {"Главная"});
+                ui.heading(if pairing {tr("Quest connection", "Подключение Quest")} else {tr("Home", "Главная")});
                 ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
                     if !matches!(v.phase, Phase::Stopped | Phase::Verify(..)) {
-                        let text = if connected || pairing {"Отключить Quest"} else {"Остановить ожидание"};
+                        let text = if connected || pairing {tr("Disconnect Quest", "Отключить Quest")} else {tr("Stop listening", "Остановить ожидание")};
                         if ui.add(egui::Button::new(RichText::new(text).color(if connected {CORAL} else {SUB})).fill(PANEL).corner_radius(9)).clicked() {self.stop();}
-                    } else if !pairing && !overlay && cast_first && ui.button("Подключить Quest").clicked() {
+                    } else if !pairing && !overlay && cast_first && ui.button(tr("Connect Quest", "Подключить Quest")).clicked() {
                         self.check_vr();
                         self.begin();
                     }
@@ -192,7 +220,7 @@ impl Desk {
                 match &v.phase {
                     Phase::Verify(ip,code)=>{self.approve_connection(ui,*ip,code);return;},
                     Phase::Waiting(ip)=>{
-                        ui.vertical_centered(|ui|{ui.add_space(60.); ui.spinner(); title(ui,"Подтвердите подключение в Quest");label(ui,ip.to_string());});
+                        ui.vertical_centered(|ui|{ui.add_space(60.); ui.spinner(); title(ui,tr("Confirm on Quest", "Подтвердите подключение в Quest"));label(ui,ip.to_string());});
                         return;
                     }
                     _=>()
@@ -201,26 +229,26 @@ impl Desk {
                 let (tint, status, head, detail) = match &v.phase {
                     _ if cast_first => (
                         PEACH,
-                        if matches!(cast.activity,Activity::Connecting|Activity::Confirm) {"ПОДКЛЮЧЕНИЕ CAST"} else {"QUEST CAST"},
+                        if matches!(cast.activity,Activity::Connecting|Activity::Confirm) {tr("CONNECTING CAST", "ПОДКЛЮЧЕНИЕ CAST")} else {"QUEST CAST"},
                         match cast.activity {
-                            Activity::Game=>"Показ игры",
-                            Activity::Audio if cast.microphone.is_some() => "Звук и микрофон",
-                            Activity::Audio => "Звук компьютера",
-                            Activity::Confirm => "Подтвердите в Quest",
-                            _ => "Подключаем Quest",
+                            Activity::Game=>tr("Cast game", "Показ игры"),
+                            Activity::Audio if cast.microphone.is_some() => tr("Audio and mic", "Звук и микрофон"),
+                            Activity::Audio => tr("PC audio", "Звук компьютера"),
+                            Activity::Confirm => tr("Confirm on Quest", "Подтвердите в Quest"),
+                            _ => tr("Connecting Quest", "Подключаем Quest"),
                         },
                         match cast.microphone {
                             Some(voice) => voice.description().0.to_owned(),
-                            None if cast.activity==Activity::Confirm => "Нажмите «Запустить фон» в шлеме.".to_owned(),
+                            None if cast.activity==Activity::Confirm => tr("Select “Start in background” on Quest.", "Нажмите «Запустить фон» в шлеме.").to_owned(),
                             None => format!("Quest   •   {}",cast.ip.map(|ip|ip.to_string()).unwrap_or_default()),
                         }),
-                    Phase::Starting=>(GREEN,"ЛОКАЛЬНАЯ СЕТЬ","Подготовка связи","Проверяем подключение ПК…".to_owned()),
-                    Phase::Listening=>(GREEN,"ПК ГОТОВ","Откройте OrbitDesk","Откройте «ПК в шлеме» на Quest. Подтвердите показ здесь.".into()),
-                    Phase::Reconnecting(_,until)=>(PEACH,"СВЯЗЬ ПРЕРВАНА","Вернитесь в Quest",format!("Повторите подключение в шлеме. Осталось {} с.",until.saturating_duration_since(Instant::now()).as_secs()+1)),
-                    Phase::Connected(_) if v.paused=>(PEACH,"ПАУЗА","Наденьте шлем","Показ возобновится при возврате в OrbitDesk.".into()),
-                    Phase::Connected(ip)=>(if v.gaming{LILAC}else{GREEN},"QUEST ПОДКЛЮЧЁН",if v.gaming{"SteamVR"}else{"Рабочий стол"},format!("{}   •   {} кадр/с   •   {:.0} мс",ip,v.fps,v.rtt)),
-                    _ if overlay=>(LILAC,"OPENVR","Вкладка SteamVR","Панель OrbitDesk доступна внутри SteamVR.".into()),
-                    _=>(GREEN,"НЕТ СЕАНСА","Подключить Quest","Подключите ПК и шлем к одной локальной сети.".into())
+                    Phase::Starting=>(GREEN,tr("LOCAL NETWORK", "ЛОКАЛЬНАЯ СЕТЬ"),tr("Getting ready", "Подготовка связи"),tr("Checking the PC connection…", "Проверяем подключение ПК…").to_owned()),
+                    Phase::Listening=>(GREEN,tr("PC READY", "ПК ГОТОВ"),tr("Open OrbitDesk", "Откройте OrbitDesk"),tr("Select “PC in headset” on Quest. Approve sharing here.", "Откройте «ПК в шлеме» на Quest. Подтвердите показ здесь.").into()),
+                    Phase::Reconnecting(_,until)=>(PEACH,tr("CONNECTION LOST", "СВЯЗЬ ПРЕРВАНА"),tr("Return to Quest", "Вернитесь в Quest"),trf!("Reconnect in the headset. {} s left.", "Повторите подключение в шлеме. Осталось {} с.",until.saturating_duration_since(Instant::now()).as_secs()+1)),
+                    Phase::Connected(_) if v.paused=>(PEACH,tr("PAUSED", "ПАУЗА"),tr("Put on your headset", "Наденьте шлем"),tr("Sharing will resume when you return to OrbitDesk.", "Показ возобновится при возврате в OrbitDesk.").into()),
+                    Phase::Connected(ip)=>(if v.gaming{LILAC}else{GREEN},tr("QUEST CONNECTED", "QUEST ПОДКЛЮЧЁН"),if v.gaming{"SteamVR"}else{tr("Desktop", "Рабочий стол")},trf!("{}   •   {} fps   •   {:.0} ms", "{}   •   {} кадр/с   •   {:.0} мс",ip,v.fps,v.rtt)),
+                    _ if overlay=>(LILAC,"OPENVR",tr("SteamVR dashboard", "Вкладка SteamVR"),tr("The OrbitDesk panel is available inside SteamVR.", "Панель OrbitDesk доступна внутри SteamVR.").into()),
+                    _=>(GREEN,tr("NO SESSION", "НЕТ СЕАНСА"),tr("Connect Quest", "Подключить Quest"),tr("Connect your PC and headset to the same network.", "Подключите ПК и шлем к одной локальной сети.").into())
                 };
                 art::hero(ui.painter(),r,tint);
                 let mut left = r.shrink(if compact {18.}else{27.});
@@ -237,35 +265,35 @@ impl Desk {
                 ui_hero.label(RichText::new(detail).color(SUB).size(if compact {15.}else{16.}));
                 ui_hero.add_space(if compact {4.}else{12.});
                 if cast_first {
-                    if action(ui_hero,"Открыть Cast",PEACH){self.navigate(Page::Cast);}
+                    if action(ui_hero,tr("Open Cast", "Открыть Cast"),PEACH){self.navigate(Page::Cast);}
                 } else if connected && v.can_switch {
-                    if action(ui_hero,if v.gaming {"Вернуться к экранам"} else {"Перейти в SteamVR"},if v.gaming {GREEN} else {LILAC}) {
+                    if action(ui_hero,if v.gaming {tr("Back to screens", "Вернуться к экранам")} else {tr("Switch to SteamVR", "Перейти в SteamVR")},if v.gaming {GREEN} else {LILAC}) {
                         self.choose_mode(!v.gaming);
                     }
                 } else if connected || overlay {
-                    if action(ui_hero,"Настройки",tint) {self.navigate(if v.gaming || overlay {Page::Vr} else {Page::Desk});}
+                    if action(ui_hero,tr("Settings", "Настройки"),tint) {self.navigate(if v.gaming || overlay {Page::Vr} else {Page::Desk});}
                 } else if matches!(v.phase,Phase::Stopped) {
-                    if action(ui_hero,"Начать подключение",GREEN) {self.check_vr();self.begin();}
+                    if action(ui_hero,tr("Start connection", "Начать подключение"),GREEN) {self.check_vr();self.begin();}
                 } else if let Some(lan) = self.interfaces.get(self.nic) {
                     let ip=lan.ip.to_string();
                     ui_hero.horizontal(|ui|{
                         ui.label(RichText::new(&ip).size(18.).color(tint).monospace());
-                        if ui.button("Скопировать").clicked(){ui.ctx().copy_text(ip.clone());}
+                        if ui.button(tr("Copy", "Скопировать")).clicked(){ui.ctx().copy_text(ip.clone());}
                     });
                 }
                 ui.add_space(if compact {0.}else{6.});
                 let resolution=self.selected.first().map(|src|{
                     let p=self.prefs.panel(src,0);
-                    format!("{} × {}  •  {} к/с",p.width,p.height,p.fps)
-                }).unwrap_or_else(||"Выбрать экран".into());
-                let desk_detail = if v.gaming && connected && v.can_switch {"К мониторам"}else{&resolution};
-                let vr_detail = if connected && !v.gaming && v.can_switch {"Перейти в VR"}else if v.gaming && connected {"Видео и жесты"}else if v.can_switch {"Драйвер готов"}else{"Проверить драйвер"};
+                    trf!("{} × {}  •  {} fps", "{} × {}  •  {} к/с",p.width,p.height,p.fps)
+                }).unwrap_or_else(||tr("Select screen", "Выбрать экран").into());
+                let desk_detail = if v.gaming && connected && v.can_switch {tr("View screens", "К мониторам")}else{&resolution};
+                let vr_detail = if connected && !v.gaming && v.can_switch {tr("Enter VR", "Перейти в VR")}else if v.gaming && connected {tr("Video and gestures", "Видео и жесты")}else if v.can_switch {tr("Driver ready", "Драйвер готов")}else{tr("Check driver", "Проверить драйвер")};
                 let cast_detail = match cast.activity {
-                    Activity::Idle => "Игры Quest и звук",
-                    Activity::Audio => "Звук в фоне",
-                    Activity::Game => "Игра в эфире",
-                    Activity::Connecting => "Подключение…",
-                    Activity::Confirm => "Ожидает ответа",
+                    Activity::Idle => tr("Quest games and audio", "Игры Quest и звук"),
+                    Activity::Audio => tr("Background audio", "Звук в фоне"),
+                    Activity::Game => tr("Casting game", "Игра в эфире"),
+                    Activity::Connecting => tr("Connecting…", "Подключение…"),
+                    Activity::Confirm => tr("Awaiting reply", "Ожидает ответа"),
                 };
                 ui.columns(3,|cols|{
                     if tile(&mut cols[0],Page::Desk,desk_detail,connected&&!v.gaming,compact) {
@@ -285,16 +313,16 @@ impl Desk {
                 if !v.gaming && !overlay && !cast_first {
                     card(ui,|ui|{
                         ui.horizontal(|ui|{
-                            title(ui,"Экраны в шлеме");
+                            title(ui,tr("Screens in headset", "Экраны в шлеме"));
                             ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
-                                if ui.link(if connected {"Статистика"} else {"Изменить"}).clicked(){self.navigate(Page::Desk);}
+                                if ui.link(if connected {tr("Statistics", "Статистика")} else {tr("Edit", "Изменить")}).clicked(){self.navigate(Page::Desk);}
                             });
                         });
                         source_summary(ui,&self.selected);
                         if connected {
                             self.control_grant(ui);
                         }else{
-                            label(ui,"Экран и звук передаются после подтверждения в шлеме и на ПК.");
+                            label(ui,tr("Screen and audio sharing start after approval in the headset and on the PC.", "Экран и звук передаются после подтверждения в шлеме и на ПК."));
                         }
                     });
                 }
@@ -304,14 +332,14 @@ impl Desk {
                     self.finger_status(ui,false);
                 }
                 if v.gaming && connected {
-                    let hint=if v.optical>0{"Щипок большим пальцем и мизинцем слева открывает меню, справа на 1 с — подстройку рук."}
-                        else if v.can_switch {"Нажмите меню слева для панели SteamVR. Удерживайте 1 с для возврата к мониторам."}
-                        else {"Удерживайте кнопку меню слева 1 с для выхода."};
+                    let hint=if v.optical>0{tr("Pinch thumb and pinky on the left for the menu, or hold on the right for 1 s to adjust hands.", "Щипок большим пальцем и мизинцем слева открывает меню, справа на 1 с — подстройку рук.")}
+                        else if v.can_switch {tr("Press the left Menu button for SteamVR. Hold it for 1 s to return to your monitors.", "Нажмите меню слева для панели SteamVR. Удерживайте 1 с для возврата к мониторам.")}
+                        else {tr("Hold the left Menu button for 1 s to exit.", "Удерживайте кнопку меню слева 1 с для выхода.")};
                     label(ui,hint);
                 } else if !cast_first && connected && v.can_switch {
-                    label(ui,"В шлеме нажмите SteamVR под монитором. Для возврата удерживайте меню слева 1 с.");
+                    label(ui,tr("Select SteamVR below a monitor. Hold the left Menu button for 1 s to return.", "В шлеме нажмите SteamVR под монитором. Для возврата удерживайте меню слева 1 с."));
                 } else if cast_first {
-                    label(ui,"Cast продолжает работать при смене вкладки и сворачивании окна.");
+                    label(ui,tr("Cast stays active when you switch tabs or minimize the window.", "Cast продолжает работать при смене вкладки и сворачивании окна."));
                 }
                 ui.add_space(8.);
             });
@@ -326,7 +354,13 @@ fn source_summary(ui: &mut Ui, sources: &[Source]) {
         .collect::<Vec<_>>()
         .join("   •   ");
     if list.is_empty() {
-        ui.colored_label(PEACH, "Выберите монитор или окно в настройках.");
+        ui.colored_label(
+            PEACH,
+            tr(
+                "Choose a monitor or window in settings.",
+                "Выберите монитор или окно в настройках.",
+            ),
+        );
     } else {
         ui.add(egui::Label::new(RichText::new(&list).size(16.).strong()).truncate())
             .on_hover_text(list);

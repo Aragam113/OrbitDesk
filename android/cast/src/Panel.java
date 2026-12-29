@@ -1,5 +1,7 @@
 package local.orbitdesk.cast;
 
+import static local.orbitdesk.cast.UiText.tr;
+
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
@@ -50,11 +52,17 @@ public final class Panel extends Activity {
     private LinearLayout settings, options, pcControls;
     private Button screenMode, audioMode;
     private TextView pcState, volumeLabel;
+    private SeekBar volume;
+    private LinearLayout languages;
+    private Button english, russian;
+    private boolean labelsRussian;
     private boolean only;
     private final Button[] presets=new Button[3];
     private int quality;
     private long id, requesting;
-    private String phase="", code="", localError="";
+    private String phase="", code="";
+    private enum NetworkError { NONE, NO_LAN, UNAVAILABLE }
+    private NetworkError localError=NetworkError.NONE;
     private boolean handedOff;
     private long pausedDiscovery;
     private final Runnable resumeDiscovery=()->{
@@ -120,19 +128,17 @@ public final class Panel extends Activity {
         LinearLayout volumeRow=row(pcControls,false,4);
         volumeLabel=label(volumeRow,"",16,INK,false,0);
         volumeLabel.setWidth(dp(110));
-        SeekBar volume=new SeekBar(this);
-        volume.setContentDescription("Громкость звука с ПК");
+        volume=new SeekBar(this);
         volume.setMax(100);
         volume.setProgressTintList(android.content.res.ColorStateList.valueOf(GREEN));
         volume.setThumbTintList(android.content.res.ColorStateList.valueOf(GREEN));
         PcSound.volume=getPreferences(0).getInt("pcVolume",85);
         volume.setProgress(PcSound.volume);
-        volumeLabel.setText("ПК  "+PcSound.volume+" %");
         volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             @Override public void onProgressChanged(SeekBar bar,int v,boolean byUser){
                 if(byUser){
                     PcSound.volume=v;
-                    volumeLabel.setText("ПК  "+v+" %");
+                    volumeLabel.setText(tr("PC  ", "ПК  ")+v+" %");
                     getPreferences(0).edit().putInt("pcVolume",v).apply();
                 }
             }
@@ -140,18 +146,18 @@ public final class Panel extends Activity {
             @Override public void onStopTrackingTouch(SeekBar bar){}
         });
         volumeRow.addView(volume,new LinearLayout.LayoutParams(0,dp(54),1));
-        toggleMic=action(row(pcControls,false,0),"Микрофон Quest",1,()->{
+        toggleMic=action(row(pcControls,false,0),tr("Quest microphone", "Микрофон Quest"),1,()->{
             Voice.switchMic(id,!Voice.enabled(id));render();
         });
     }
     private void soundState(JSONObject s){
         String status;
         switch(s.optInt("pc",-1)){
-            case 1: status="Включите «Звук ПК в Quest» на компьютере";break;
-            case 2: status=PcSound.failed?"Не удалось включить звук. Переподключитесь.":
-                PcSound.volume==0?"Звук ПК приглушён":PcSound.audible?"Звук ПК поступает в шлем":"Подключено · ждём звук ПК";break;
-            case 3: status="Не удалось передать звук. Проверьте Cast на ПК.";break;
-            default: status="Ждём звук. Проверьте подключение и версию Cast на ПК.";
+            case 1: status=tr("Enable “PC audio to Quest” on your computer", "Включите «Звук ПК в Quest» на компьютере");break;
+            case 2: status=PcSound.failed?tr("Audio could not start. Reconnect.", "Не удалось включить звук. Переподключитесь."):
+                PcSound.volume==0?tr("PC audio muted", "Звук ПК приглушён"):PcSound.audible?tr("Playing PC audio on Quest", "Звук ПК поступает в шлем"):tr("Connected · waiting for PC audio", "Подключено · ждём звук ПК");break;
+            case 3: status=tr("Could not send audio. Check Cast on your PC.", "Не удалось передать звук. Проверьте Cast на ПК.");break;
+            default: status=tr("Waiting for audio. Check your connection and the PC version of Cast.", "Ждём звук. Проверьте подключение и версию Cast на ПК.");
         }
         if(!status.contentEquals(pcState.getText()))pcState.setText(status);
     }
@@ -178,7 +184,7 @@ public final class Panel extends Activity {
             finishAndRemoveTask();
         }catch(RuntimeException e){
             openingVr=false;
-            android.widget.Toast.makeText(this,"Не удалось открыть VR. Повторите из дома Quest.",
+            android.widget.Toast.makeText(this,tr("VR could not start. Try again from Quest Home.", "Не удалось открыть VR. Повторите из дома Quest."),
                 android.widget.Toast.LENGTH_LONG).show();
         }
     }
@@ -194,7 +200,7 @@ public final class Panel extends Activity {
         if(!cast) {
             pausedDiscovery=0;
             ui.removeCallbacks(resumeDiscovery);
-            if("waiting".equals(p)||"pair".equals(p))Bridge.end(state.optLong("id"),"Панель закрыта.");
+            if("waiting".equals(p)||"pair".equals(p))Bridge.end(state.optLong("id"),tr("Panel closed.", "Панель закрыта."));
             multicast(false);
             fromVr=false;
             expanded=false;
@@ -202,8 +208,7 @@ public final class Panel extends Activity {
         showingCast=cast;
         home.setVisibility(cast?View.GONE:View.VISIBLE);
         details.setVisibility(cast?View.VISIBLE:View.GONE);
-        name.setText(cast?(compact?"Фон":"Фоновый режим"):"OrbitDesk");
-        back.setText(fromVr?"← К экранам":"← Режимы");
+        headerLabels();
         back.setVisibility(cast?View.VISIBLE:View.GONE);
         scroll.scrollTo(0,0);
         if(cast&&("idle".equals(p)||"ended".equals(p)))startDiscovery();
@@ -240,10 +245,16 @@ public final class Panel extends Activity {
             heading.setTextSize(narrow?19:22);
         }
     }
+    private void headerLabels(){
+        name.setText(showingCast?(compact?tr("Cast", "Фон"):tr("Background mode", "Фоновый режим")):"OrbitDesk");
+        back.setText(fromVr?tr("← Back to screens", "← К экранам"):tr("← Modes", "← Режимы"));
+        languages.setVisibility(showingCast&&compact?View.GONE:View.VISIBLE);
+        pill.setVisibility(compact?View.GONE:View.VISIBLE);
+    }
     private void fit(int width){
         boolean narrow=width<dp(620);
         compact=narrow;
-        name.setText(showingCast?(compact?"Фон":"Фоновый режим"):"OrbitDesk");
+        headerLabels();
         choices.setOrientation(narrow?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);
         for(int i=0;i<choices.getChildCount();i++){
             LinearLayout.LayoutParams lp=narrow?new LinearLayout.LayoutParams(-1,-2):
@@ -260,13 +271,46 @@ public final class Panel extends Activity {
         for(Button b:presets)b.setTextSize(narrow?13:17);
         for(Button b:new Button[]{screenMode,audioMode,main,secondary,enter,refresh})b.setTextSize(narrow?15:17);
     }
-    private void buildHome(LinearLayout root){
-        home=row(root,true,0);
-        label(home,"Выберите режим",30,INK,true,24);
+    private void buildHome(){
+        home.removeAllViews();
+        label(home,tr("Choose a mode", "Выберите режим"),30,INK,true,24);
         choices=row(home,false,16);
-        choices.addView(new ModeCard(false,"ПК в шлеме","Мониторы Windows и SteamVR",this::openVr));
-        choices.addView(new ModeCard(true,"Фоновый режим","Игры Quest на ПК и Discord в шлеме",()->page(true)));
+        choices.addView(new ModeCard(false,tr("PC in headset", "ПК в шлеме"),tr("Windows monitors and SteamVR", "Мониторы Windows и SteamVR"),this::openVr));
+        choices.addView(new ModeCard(true,tr("Background mode", "Фоновый режим"),tr("Quest games on PC and Discord in VR", "Игры Quest на ПК и Discord в шлеме"),()->page(true)));
         network=label(home,"",16,MUTED,false,20);
+    }
+    private void showSelection(){
+        labelsRussian=UiText.isRussian();
+        style(english,!labelsRussian);english.setSelected(!labelsRussian);
+        style(russian,labelsRussian);russian.setSelected(labelsRussian);
+    }
+    private void selectLanguage(boolean ru){
+        if(ru==labelsRussian)return;
+        if(!UiText.language(this,ru?1:0)){
+            android.widget.Toast.makeText(this,tr("Could not save language","Не удалось сохранить язык"),
+                android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        relabel();
+    }
+    // Keep the existing views for session controls and pending consent.
+    // Neither discovery nor audio or capture should restart on a language change.
+    private void relabel(){
+        buildLabels();
+        fit(scroll.getWidth()>0?scroll.getWidth():getResources().getDisplayMetrics().widthPixels);
+        render();
+    }
+    private void buildLabels(){
+        showSelection();
+        buildHome();
+        screenMode.setText(tr("Cast game","Показ игры"));
+        audioMode.setText(tr("PC audio only","Только звук ПК"));
+        microphone.setText(tr("Quest mic for Discord","Микрофон Quest для Discord"));
+        enter.setText(tr("PC in headset","ПК в шлеме"));
+        audio.setText(tr("Send game audio to PC","Передавать звук игры на ПК"));
+        refresh.setText(tr("Refresh address","Обновить адрес"));
+        volume.setContentDescription(tr("PC volume","Громкость звука с ПК"));
+        volumeLabel.setText(tr("PC  ","ПК  ")+PcSound.volume+" %");
     }
     @Override protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);
@@ -284,6 +328,7 @@ public final class Panel extends Activity {
     }
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
+        UiText.language(this,-1);
         getWindow().setStatusBarColor(DARK);
         getWindow().setNavigationBarColor(DARK);
         scroll=new ScrollView(this);
@@ -299,11 +344,19 @@ public final class Panel extends Activity {
         name.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
         pill=label(header,"",14,GREEN,true,0);pill.setBackground(box(0xff183c3a,14));
         pill.setPadding(dp(14),dp(6),dp(14),dp(6));
-        back=action(header,"← Режимы",1,this::leavePanel);
+        languages=row(header,false,0);
+        LinearLayout.LayoutParams languageSize=new LinearLayout.LayoutParams(dp(112),-2);
+        languageSize.leftMargin=dp(12);languages.setLayoutParams(languageSize);
+        english=action(languages,"EN",1,()->selectLanguage(false));
+        russian=action(languages,"RU",1,()->selectLanguage(true));
+        for(Button b:new Button[]{english,russian}){
+            b.setTextSize(15);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));
+        }
+        back=action(header,"",1,this::leavePanel);
         back.setTextSize(15);
         LinearLayout.LayoutParams backSize=new LinearLayout.LayoutParams(-2,dp(44));
         backSize.leftMargin=dp(10);back.setLayoutParams(backSize);
-        buildHome(root);
+        home=row(root,true,0);
         details=row(root,true,0);
         LinearLayout card=row(details,true,12);
         card.setBackground(box(SURFACE,22)); card.setPadding(dp(20),dp(12),dp(20),dp(14));
@@ -312,35 +365,36 @@ public final class Panel extends Activity {
         info=label(card,"",16,MUTED,false,6);
         settings=row(details,true,12);
         LinearLayout modes=row(settings,false,0);
-        screenMode=action(modes,"Показ игры",1,()->{mode(false);render();});
-        audioMode=action(modes,"Только звук ПК",1,()->{mode(true);render();});
+        screenMode=action(modes,"",1,()->{mode(false);render();});
+        audioMode=action(modes,"",1,()->{mode(true);render();});
         microphone=new CheckBox(this);
-        microphone.setText("Микрофон Quest для Discord");microphone.setTextSize(18);
+        microphone.setTextSize(18);
         microphone.setTextColor(INK);microphone.setButtonTintList(android.content.res.ColorStateList.valueOf(GREEN));
         microphone.setMinHeight(dp(48));microphone.setChecked(false);
         settings.addView(microphone);
         soundControls(details);
         LinearLayout controls=row(details,false,10);
         main=action(controls,"",2,this::primary);
-        secondary=action(controls,"Отменить",1,this::cancel);
+        secondary=action(controls,tr("Cancel", "Отменить"),1,this::cancel);
         style(main,true);
-        enter=action(row(details,false,6),"ПК в шлеме",1,this::openVr);
+        enter=action(row(details,false,6),"",1,this::openVr);
         note=label(details,"",15,MUTED,false,10);
         advanced=row(details,true,10);
-        more=action(row(advanced,false,0),"Настройки",1,()->{expanded=!expanded;render();});
+        more=action(row(advanced,false,0),tr("Settings", "Настройки"),1,()->{expanded=!expanded;render();});
         more.setTextSize(15);
         extra=row(advanced,true,4);
         options=row(extra,false,6);
         for(int i=0;i<3;i++){final int index=i;presets[i]=action(options,QUALITY[i],1,()->{choose(index);render();});}
         choose(Math.max(0,Math.min(2,saved==null?getPreferences(0).getInt("quality",1):saved.getInt("quality",1))));
-        audio=new CheckBox(this);audio.setText("Передавать звук игры на ПК");audio.setTextSize(17);
+        audio=new CheckBox(this);audio.setTextSize(17);
         audio.setTextColor(INK);audio.setButtonTintList(android.content.res.ColorStateList.valueOf(GREEN));
         audio.setMinHeight(dp(48));audio.setChecked(saved==null?getPreferences(0).getBoolean("audio",true):saved.getBoolean("audio",true));
         extra.addView(audio);
         LinearLayout connection=row(extra,false,8);
         address=label(connection,"",16,MUTED,false,0);
         address.setLayoutParams(new LinearLayout.LayoutParams(0,-2,2));
-        refresh=action(connection,"Обновить адрес",1,this::refreshNetwork);
+        refresh=action(connection,"",1,this::refreshNetwork);
+        buildLabels();
         audio.setOnCheckedChangeListener((b,v)->render());
         microphone.setOnCheckedChangeListener((b,v)->render());
         mode(saved==null?getPreferences(0).getBoolean("only",false):saved.getBoolean("only",false));
@@ -393,13 +447,13 @@ public final class Panel extends Activity {
         if(!showingCast)return;
         String p=Bridge.state().optString("phase");
         if(!"idle".equals(p)&&!"ended".equals(p))return;
-        requesting=0; handedOff=false; localError="";pausedDiscovery=0;
+        requesting=0; handedOff=false; localError=NetworkError.NONE;pausedDiscovery=0;
         if(microphone.isChecked())microphone.setChecked(false);
         try{
             LinkAddress lan=wifi();
             if(lan==null || Bridge.listen(lan.getAddress().getHostAddress(),lan.getPrefixLength())==0)
-                localError="Подключите Quest и ПК к одной домашней сети Wi-Fi.";
-        } catch(RuntimeException e){ localError="Не удалось открыть Wi-Fi. Проверьте сеть."; }
+                localError=NetworkError.NO_LAN;
+        } catch(RuntimeException e){ localError=NetworkError.UNAVAILABLE; }
     }
     private static void write(TextView view,String value){
         // Re-setting an unchanged label forces a layout pass and accessibility event.
@@ -421,9 +475,9 @@ public final class Panel extends Activity {
         if(consent||live)expanded=false;
         multicast(showingCast&&waiting&&hasWindowFocus());
         if(!showingCast){
-            write(pill,live?"ФОН ВКЛЮЧЁН":"ПО WI-FI");
-            write(network,live?"Фоновый режим работает. Нажмите на него для управления.":
-                "Уже смотрите рабочий стол? Нажмите «Фон» под монитором.");
+            write(pill,live?tr("BACKGROUND ON", "ФОН ВКЛЮЧЁН"):tr("WI-FI", "ПО WI-FI"));
+            write(network,live?tr("Background mode is active. Select it to adjust settings.", "Фоновый режим работает. Нажмите на него для управления."):
+                tr("Already on your desktop? Select “Cast” below a monitor.", "Уже смотрите рабочий стол? Нажмите «Фон» под монитором."));
             return;
         }
         back.setVisibility(consent?View.GONE:View.VISIBLE);
@@ -434,7 +488,7 @@ public final class Panel extends Activity {
         boolean ready=!pair||android.os.SystemClock.uptimeMillis()-pairVisibleAt>=700;
         main.setEnabled(ready);main.setAlpha(ready?1f:.56f);
         secondary.setVisibility(pair||live||consent?View.VISIBLE:View.GONE);
-        write(secondary,live?"Остановить":"Отменить");
+        write(secondary,live?tr("Stop", "Остановить"):tr("Cancel", "Отменить"));
         boolean quick=pair&&s.optBoolean("quick");
         boolean capable=waiting||pair&&s.optBoolean("voiceCapable");
         microphone.setVisibility(capable?View.VISIBLE:View.GONE);
@@ -443,43 +497,45 @@ public final class Panel extends Activity {
         if(!capable&&microphone.isChecked())microphone.setChecked(false);
         advanced.setVisibility(waiting||pair?View.VISIBLE:View.GONE);
         extra.setVisibility(expanded?View.VISIBLE:View.GONE);
-        write(more,expanded?"Скрыть настройки":only?"Адрес и подключение":"Качество, звук игры и адрес");
+        write(more,expanded?tr("Hide settings", "Скрыть настройки"):only?tr("Address and connection", "Адрес и подключение"):tr("Quality, game audio and address", "Качество, звук игры и адрес"));
         refresh.setVisibility(waiting?View.VISIBLE:View.GONE);
-        write(address,"Quest    "+s.optString("local")+(pair?"    ·    ПК    "+s.optString("peer"):""));
-        String hint=microphone.isChecked()?"Голос пойдёт на ПК. В Discord выберите CABLE Output.":
-            only?"Без показа экрана и микрофона. Звук ПК включается в лаунчере.":
-            audio.isChecked()?"Показ со звуком игры. Микрофон выключен.":
-            "Звук игры и микрофон выключены.";
+        write(address,"Quest    "+s.optString("local")+(pair?tr("    ·    PC    ", "    ·    ПК    ")+s.optString("peer"):""));
+        String hint=microphone.isChecked()?tr("Your voice will go to the PC. Select CABLE Output in Discord.", "Голос пойдёт на ПК. В Discord выберите CABLE Output."):
+            only?tr("Screen and mic are off. Enable PC audio in the launcher.", "Без показа экрана и микрофона. Звук ПК включается в лаунчере."):
+            audio.isChecked()?tr("Sharing with game audio. Microphone off.", "Показ со звуком игры. Микрофон выключен."):
+            tr("Game audio and mic are off.", "Звук игры и микрофон выключены.");
         big.setVisibility(pair&&!quick?View.VISIBLE:View.GONE);
         if(waiting){
-            write(pill,"WI-FI");write(title,"Ищем ПК");
-            write(info,"В OrbitDesk на компьютере откройте «Quest Cast».");
+            write(pill,"WI-FI");write(title,tr("Looking for a PC", "Ищем ПК"));
+            write(info,tr("Open “Quest Cast” in OrbitDesk on your computer.", "В OrbitDesk на компьютере откройте «Quest Cast»."));
             write(note,hint);
         }else if(pair){
-            write(pill,quick?"WI-FI":"ПРОВЕРКА");
-            write(title,quick?"ПК найден":"Сверьте код на ПК");
+            write(pill,quick?"WI-FI":tr("CHECK", "ПРОВЕРКА"));
+            write(title,quick?tr("PC found", "ПК найден"):tr("Check the code on your PC", "Сверьте код на ПК"));
             write(big,quick?"":code);
-            write(info,"ПК  "+s.optString("peer")+"   ·   "+(only?"Экран Quest не передаётся.":"На ПК будут видны игра и системные окна."));
-            write(main,quick?"Запустить фон":"Код совпадает");write(note,hint);
+            write(info,tr("PC  ", "ПК  ")+s.optString("peer")+"   ·   "+(only?tr("Your Quest screen stays private.", "Экран Quest не передаётся."):tr("Your game and system windows will be visible on PC.", "На ПК будут видны игра и системные окна.")));
+            write(main,quick?tr("Start in background", "Запустить фон"):tr("Codes match", "Код совпадает"));write(note,hint);
         }else if(consent){
-            write(pill,"ЗАПУСК");write(title,only?"Подключаем звук ПК":"Разрешите показ экрана");
-            write(info,only?"Уведомление позволит управлять фоном.":"Выберите весь экран, чтобы показ продолжился в игре.");
-            write(note,requestMic?"Микрофон выбран на этот сеанс.":"Микрофон Quest выключен.");
+            write(pill,tr("STARTING", "ЗАПУСК"));write(title,only?tr("Connecting PC audio", "Подключаем звук ПК"):tr("Allow screen sharing", "Разрешите показ экрана"));
+            write(info,only?tr("Manage background mode from the notification.", "Уведомление позволит управлять фоном."):tr("Choose the entire screen to keep sharing in games.", "Выберите весь экран, чтобы показ продолжился в игре."));
+            write(note,requestMic?tr("Microphone selected for this session.", "Микрофон выбран на этот сеанс."):tr("Quest mic is off.", "Микрофон Quest выключен."));
         }else if(live){
             boolean listening=s.optBoolean("listenOnly");
-            write(pill,listening?"АУДИО":"В ЭФИРЕ");
-            write(title,"Фоновый режим включён");
-            write(info,(listening?"Без показа экрана":"Показ игры   ·   "+CastService.summary)+
-                "\nСверните панель и откройте игру в библиотеке Quest.");
+            write(pill,listening?tr("AUDIO", "АУДИО"):tr("LIVE", "В ЭФИРЕ"));
+            write(title,tr("Background mode is on", "Фоновый режим включён"));
+            write(info,(listening?tr("Screen sharing off", "Без показа экрана"):tr("Cast game   ·   ", "Показ игры   ·   ")+CastService.summary())+
+                tr("\nMinimize this panel and open a game from your Quest library.", "\nСверните панель и откройте игру в библиотеке Quest."));
             soundState(s);
-            write(main,"Свернуть и играть");
-            write(note,s.optBoolean("mic")?"Для Discord выберите CABLE Output на ПК.":
-                requestMic?"Нет доступа к микрофону. Проверьте разрешение и подключитесь снова.":
-                "Микрофон выключен. Для включения отметьте его при новом подключении.");
+            write(main,tr("Minimize and play", "Свернуть и играть"));
+            write(note,s.optBoolean("mic")?tr("Select CABLE Output on PC for Discord.", "Для Discord выберите CABLE Output на ПК."):
+                requestMic?tr("Microphone access denied. Check permission and reconnect.", "Нет доступа к микрофону. Проверьте разрешение и подключитесь снова."):
+                tr("Mic is off. To enable it, select it next time you connect.", "Микрофон выключен. Для включения отметьте его при новом подключении."));
         }else{
-            write(pill,"ПАУЗА");write(title,localError.isEmpty()?"Сеанс завершён":"Проверьте Wi-Fi");
-            write(info,localError.isEmpty()?s.optString("message","Проверьте сеть и повторите."):localError);
-            write(main,"Подключиться снова");write(note,"Показ и микрофон отключены.");
+            write(pill,tr("PAUSED", "ПАУЗА"));write(title,localError==NetworkError.NONE?tr("Session ended", "Сеанс завершён"):tr("Check Wi-Fi", "Проверьте Wi-Fi"));
+            write(info,localError==NetworkError.NO_LAN?tr("Connect Quest and PC to the same home network.", "Подключите Quest и ПК к одной домашней сети Wi-Fi."):
+                localError==NetworkError.UNAVAILABLE?tr("Cannot access Wi-Fi. Check your network.", "Не удалось открыть Wi-Fi. Проверьте сеть."):
+                s.optString("message",tr("Check the network and try again.", "Проверьте сеть и повторите.")));
+            write(main,tr("Reconnect", "Подключиться снова"));write(note,tr("Screen sharing and mic are off.", "Показ и микрофон отключены."));
         }
     }
 
@@ -493,7 +549,7 @@ public final class Panel extends Activity {
     private void refreshNetwork(){
         JSONObject s=Bridge.state();
         if(id!=s.optLong("id")||!"waiting".equals(s.optString("phase")))return;
-        Bridge.end(id,"Обновление сети");
+        Bridge.end(id,tr("Refreshing network", "Обновление сети"));
         pausedDiscovery=id;ui.removeCallbacks(resumeDiscovery);
         ui.postDelayed(resumeDiscovery,300);
     }
@@ -514,7 +570,7 @@ public final class Panel extends Activity {
         try{
             if(permissions.isEmpty())project();
             else requestPermissions(permissions.toArray(new String[0]),REQUEST_PERMISSIONS);
-        }catch(RuntimeException e){Bridge.end(requesting,"Система не открыла окно разрешений.");}
+        }catch(RuntimeException e){Bridge.end(requesting,tr("The system could not open the permissions dialog.", "Система не открыла окно разрешений."));}
     }
     private boolean pending(){
         JSONObject s=Bridge.state();
@@ -531,7 +587,7 @@ public final class Panel extends Activity {
                 catch(RuntimeException ignored){intent=manager.createScreenCaptureIntent();}
             }else intent=manager.createScreenCaptureIntent();
             startActivityForResult(intent,REQUEST_CAPTURE);
-        }catch(RuntimeException e){Bridge.end(requesting,"Система не открыла разрешение на показ экрана.");}
+        }catch(RuntimeException e){Bridge.end(requesting,tr("The system could not request screen sharing permission.", "Система не открыла разрешение на показ экрана."));}
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
         super.onRequestPermissionsResult(request,permissions,results);
@@ -540,7 +596,7 @@ public final class Panel extends Activity {
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         if(request!=REQUEST_CAPTURE||!pending())return;
-        if(result!=RESULT_OK||data==null){Bridge.end(requesting,"Показ экрана отменён.");return;}
+        if(result!=RESULT_OK||data==null){Bridge.end(requesting,tr("Screen sharing canceled.", "Показ экрана отменён."));return;}
         startCast(data);
     }
     private void startCast(Intent data){
@@ -550,10 +606,10 @@ public final class Panel extends Activity {
             .putExtra("quality",quality).putExtra("audio",!only&&audio.isChecked())
             .putExtra("only",only).putExtra("volume",PcSound.volume).putExtra("mic",requestMic);
         try {startForegroundService(command);handedOff=true;}
-        catch(RuntimeException e){Bridge.end(requesting,"Не удалось запустить фоновый сеанс.");}
+        catch(RuntimeException e){Bridge.end(requesting,tr("Could not start background mode.", "Не удалось запустить фоновый сеанс."));}
     }
     private void cancel(){
-        Bridge.end(id,"Сеанс остановлен.");
+        Bridge.end(id,tr("Session stopped.", "Сеанс остановлен."));
         if("live".equals(phase)||handedOff)stopService(new Intent(this,CastService.class));
         render();
     }
@@ -565,7 +621,10 @@ public final class Panel extends Activity {
         out.putBoolean("only",only);out.putInt("quality",quality);out.putBoolean("audio",audio.isChecked());
     }
     @Override protected void onResume(){
-        super.onResume();ui.removeCallbacks(tick);ui.post(tick);
+        super.onResume();
+        UiText.language(this,-1);
+        if(labelsRussian!=UiText.isRussian())relabel();
+        ui.removeCallbacks(tick);ui.post(tick);
         // Returning from standby may restart discovery only, never capture.
         if(showingCast&&pausedDiscovery!=0)ui.postDelayed(resumeDiscovery,300);
     }
@@ -581,7 +640,7 @@ public final class Panel extends Activity {
             String p=s.optString("phase");
             if(p.equals("waiting")||p.equals("pair"))pausedDiscovery=s.optLong("id");
             if(p.equals("waiting")||p.equals("pair")||(isFinishing()&&p.equals("consent")&&!handedOff))
-                Bridge.end(s.optLong("id"),"Панель закрыта.");
+                Bridge.end(s.optLong("id"),tr("Panel closed.", "Панель закрыта."));
         }
     }
 }

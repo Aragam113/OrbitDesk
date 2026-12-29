@@ -1,6 +1,7 @@
 use anyhow::{Context, Result, ensure};
 use glow::HasContext;
 use khronos_egl as egl;
+use orbit_wire::language::tr;
 use std::sync::Arc;
 #[link(name = "EGL")]
 unsafe extern "C" {}
@@ -44,7 +45,7 @@ impl Display {
                     egl::NONE,
                 ],
             )?
-            .context("Нет EGL ES3")?;
+            .context(tr("EGL ES3 unavailable", "Нет EGL ES3"))?;
         let context = api.create_context(
             display,
             config,

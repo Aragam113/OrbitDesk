@@ -4,6 +4,8 @@
 use crate::windows::{self, Grabber, RemoteInput, Source};
 use anyhow::{Context, Result, bail, ensure};
 use libloading::Library;
+use orbit_wire::language::tr;
+use orbit_wire::trf;
 use orbit_wire::{Button, Input, Point};
 use parking_lot::Mutex;
 use std::{
@@ -72,7 +74,10 @@ struct Runtime {
     thumb: Handle,
 }
 fn ok(status: i32, op: &str) -> Result<()> {
-    ensure!(status == 0, "OpenVR {op} • код {status}");
+    ensure!(
+        status == 0,
+        trf!("OpenVR {op} • code {status}", "OpenVR {op} • код {status}")
+    );
     Ok(())
 }
 impl Runtime {
@@ -82,17 +87,29 @@ impl Runtime {
     fn connect_as(path: &Path, app_class: i32) -> Result<Self> {
         ensure!(
             crate::tools::local_executable(path, &["openvr_api.dll"]),
-            "Укажите 64-битный openvr_api.dll из Valve OpenVR SDK"
+            tr(
+                "Select the 64-bit openvr_api.dll from the Valve OpenVR SDK",
+                "Укажите 64-битный openvr_api.dll из Valve OpenVR SDK"
+            )
         );
         // SAFETY: user-selected SDK library, native Win64 ABI, typed by exact interface name.
         unsafe {
-            let lib = Library::new(path).context("Не удалось открыть OpenVR SDK")?;
+            let lib = Library::new(path).context(tr(
+                "Could not open the OpenVR SDK",
+                "Не удалось открыть OpenVR SDK",
+            ))?;
             let init = *lib.get::<Init>(b"VR_InitInternal2\0")?;
             let shutdown = *lib.get::<Shutdown>(b"VR_ShutdownInternal\0")?;
             let query = *lib.get::<Query>(b"VR_GetGenericInterface\0")?;
             let mut err = 0;
             init(&mut err, app_class, std::ptr::null());
-            ok(err, "VR_InitInternal2. Запустите SteamVR и подключите шлем")?;
+            ok(
+                err,
+                tr(
+                    "VR_InitInternal2. Start SteamVR and connect the headset",
+                    "VR_InitInternal2. Запустите SteamVR и подключите шлем",
+                ),
+            )?;
             let mut this = Self {
                 _lib: lib,
                 shutdown,
@@ -104,14 +121,20 @@ impl Runtime {
             let system = query(c"FnTable:IVRSystem_026".as_ptr(), &mut err);
             ensure!(
                 err == 0 && !system.is_null(),
-                "Нет IVRSystem_026. Проверьте версию SteamVR"
+                tr(
+                    "IVRSystem_026 unavailable. Check your SteamVR version",
+                    "Нет IVRSystem_026. Проверьте версию SteamVR"
+                )
             );
             this.system = system;
             ok(method!(system, 50, SetSdk)(2, 15, 6), "SetSDKVersion")?;
             let v = query(c"FnTable:IVROverlay_028".as_ptr(), &mut err);
             ensure!(
                 err == 0 && !v.is_null(),
-                "Нет IVROverlay_028. Обновите SteamVR"
+                tr(
+                    "IVROverlay_028 unavailable. Update SteamVR",
+                    "Нет IVROverlay_028. Обновите SteamVR"
+                )
             );
             this.overlay = v;
             Ok(this)
@@ -144,7 +167,7 @@ impl Runtime {
     fn upload(&self, h: Handle, pixels: &[u8], w: u32, height: u32) -> Result<()> {
         ensure!(
             pixels.len() == w as usize * height as usize * 4,
-            "Некорректная текстура"
+            tr("Invalid texture", "Некорректная текстура")
         );
         let v = self.overlay;
         unsafe {
@@ -214,7 +237,13 @@ fn dashboard(
     source: Source,
     controls: bool,
 ) -> Result<()> {
-    ensure!(source.is_monitor(), "Выберите монитор для SteamVR");
+    ensure!(
+        source.is_monitor(),
+        tr(
+            "Choose a monitor for SteamVR",
+            "Выберите монитор для SteamVR"
+        )
+    );
     let vr = Runtime::open(path, controls)?;
     let (a, b) = (source.area.width, source.area.height);
     let factor = (1440. / a as f32).min(960. / b as f32).min(1.);
@@ -227,7 +256,11 @@ fn dashboard(
     let sources = [source];
     let mut last = None;
     let mut seq = 0u32;
-    *note.lock() = "Вкладка OrbitDesk готова. Откройте панель SteamVR.".into();
+    *note.lock() = tr(
+        "OrbitDesk tab ready. Open the SteamVR dashboard.",
+        "Вкладка OrbitDesk готова. Откройте панель SteamVR.",
+    )
+    .into();
     while !stop.load(Ordering::Acquire) && !windows::panic_key() {
         let visible = vr.visible();
         if !visible {
@@ -308,17 +341,20 @@ pub struct Overlay {
 impl Overlay {
     pub fn start(path: std::path::PathBuf, source: Source, controls: bool) -> Result<Self> {
         if !cfg!(target_arch = "x86_64") {
-            bail!("OpenVR поддерживается только на Windows x64")
+            bail!(tr(
+                "OpenVR is supported on Windows x64 only",
+                "OpenVR поддерживается только на Windows x64"
+            ))
         }
         let stop = Arc::new(AtomicBool::new(false));
-        let note = Arc::new(Mutex::new("Запуск OpenVR…".into()));
+        let note = Arc::new(Mutex::new(tr("Starting OpenVR…", "Запуск OpenVR…").into()));
         let (quit, message) = (stop.clone(), note.clone());
         let thread = thread::Builder::new()
             .name("openvr-dashboard".into())
             .spawn(move || {
                 let result = dashboard(quit, message.clone(), &path, source, controls);
                 *message.lock() = match result {
-                    Ok(_) => "Вкладка закрыта".into(),
+                    Ok(_) => tr("Tab closed", "Вкладка закрыта").into(),
                     Err(e) => format!("{e:#}"),
                 };
             })?;

@@ -1,5 +1,7 @@
 package local.orbitdesk.cast;
 
+import static local.orbitdesk.cast.UiText.tr;
+
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.media.AudioAttributes;
@@ -90,11 +92,10 @@ final class Capture implements AutoCloseable {
         }catch(RuntimeException ignored){
             // Revoking playback permission must never select another source.
         }finally{
-            if(!closed&&Bridge.live(id))CastService.summary=profile()+" · звук недоступен";
+            if(!closed&&Bridge.live(id))CastService.profile(height,fps,false,true);
         }
     }
 
-    private String profile(){return height+"p · "+fps+" кадр/с";}
     void run(int preset, boolean audioRequested, boolean audioAllowed,boolean microphone) throws IOException{
         for(int p=preset;;p--){
             try{configure(p);break;}
@@ -106,7 +107,7 @@ final class Capture implements AutoCloseable {
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,surface,null,null);
         if(display==null)throw new IOException("No display");
         boolean sound=audioRequested&&audioAllowed&&setupAudio();
-        CastService.summary=profile()+(sound?" · звук игры":audioRequested?" · звук недоступен":" · без звука");
+        CastService.profile(height,fps,sound,audioRequested);
         if(!Bridge.begin(id,width,height,fps,sound,true,microphone))return;
         // The player checks live() on entry. Start it only after this session is live.
         mic=new Voice(id,microphone);
@@ -137,7 +138,7 @@ final class Capture implements AutoCloseable {
                 }finally{encoder.releaseOutputBuffer(index,false);}
             }
             if(!wasLive&&SystemClock.elapsedRealtime()-started>18000){
-                Bridge.end(id,"Quest не передал изображение. Закройте другую трансляцию и повторите.");
+                Bridge.end(id,tr("No video from Quest. Close any other cast and try again.", "Quest не передал изображение. Закройте другую трансляцию и повторите."));
                 return;
             }
         }

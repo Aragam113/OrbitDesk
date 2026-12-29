@@ -1,5 +1,6 @@
 //! Viewer with opt-in PC audio. Connections originate on the PC, independent of
 //! OrbitDesk desktop control, OpenXR and SteamVR.
+use orbit_wire::language::tr;
 mod app;
 mod audio;
 mod clock;
@@ -76,17 +77,18 @@ impl Stream {
         self.wake();
     }
     async fn connect(self: &Arc<Self>, candidate: Candidate, unique: bool) -> Result<()> {
-        let view = View::selected(&candidate, unique)
-            .await
-            .context("Не удалось подключиться. Откройте панель на Quest и повторите поиск.")?;
+        let view = View::selected(&candidate, unique).await.context(tr(
+            "Could not connect. Open the panel on Quest and search again.",
+            "Не удалось подключиться. Откройте панель на Quest и повторите поиск.",
+        ))?;
         self.watch(view).await
     }
     async fn watch(self: &Arc<Self>, mut view: View) -> Result<()> {
         self.phase(Phase::Pair(view.code.clone(), view.quick));
-        let f = view
-            .wait()
-            .await
-            .context("Сеанс не подтверждён на Quest или время ожидания истекло.")?;
+        let f = view.wait().await.context(tr(
+            "Quest did not approve the session or the request timed out.",
+            "Сеанс не подтверждён на Quest или время ожидания истекло.",
+        ))?;
         self.phase(Phase::Watching(f));
         let c = &view.connection;
         let _return_audio = f.pc_sound.then(|| self.pc.start(c));
@@ -112,14 +114,17 @@ impl Stream {
         for _ in 0..if f.audio { 2 } else { 1 } {
             let (kind, rx) = timeout(Duration::from_secs(10), Kind::accept(c))
                 .await
-                .context("Quest не открыл поток")??;
+                .context(tr("Quest did not open a stream", "Quest не открыл поток"))??;
             match kind {
                 Kind::Audio if f.audio && audio.is_none() => audio = Some(rx),
                 Kind::Video if video.is_none() => video = Some(rx),
-                _ => bail!("Некорректный канал трансляции"),
+                _ => bail!(tr(
+                    "Invalid casting channel",
+                    "Некорректный канал трансляции"
+                )),
             }
         }
-        let v = video.context("Нет видеопотока")?;
+        let v = video.context(tr("No video stream", "Нет видеопотока"))?;
         // A busy decoder can consume an entire poll when QUIC already has
         // another frame. Never run it in the parent task that drains audio
         // and microphone packets. Dropping JoinSet cancels both child jobs.
@@ -134,7 +139,7 @@ impl Stream {
         tokio::select! {
             biased;
             _=c.closed()=>Ok(()),
-            r=jobs.join_next()=>r.context("Потоки Cast завершились")?.context("Ошибка обработки Cast")?,
+            r=jobs.join_next()=>r.context(tr("Cast streams ended", "Потоки Cast завершились"))?.context(tr("Cast processing failed", "Ошибка обработки Cast"))?,
         }
     }
     async fn pictures(
@@ -143,7 +148,10 @@ impl Stream {
         mut rx: quinn::RecvStream,
         f: Format,
     ) -> Result<()> {
-        let mut decoder = Video::new(f).context("Не удалось открыть декодер H.264")?;
+        let mut decoder = Video::new(f).context(tr(
+            "Cannot open the H.264 decoder",
+            "Не удалось открыть декодер H.264",
+        ))?;
         let mut mark = Instant::now();
         let mut bytes = 0usize;
         let mut images = 0;
@@ -186,8 +194,10 @@ impl Stream {
                 Err(e) => {
                     rejected += 1;
                     if rejected > u32::from(f.fps) * 2 {
-                        return Err(e)
-                            .context("Не удалось прочитать H.264 со шлема. Попробуйте 720p.");
+                        return Err(e).context(tr(
+                            "Cannot read H.264 from the headset. Try 720p.",
+                            "Не удалось прочитать H.264 со шлема. Попробуйте 720p.",
+                        ));
                     }
                     continue;
                 }

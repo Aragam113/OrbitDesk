@@ -5,6 +5,8 @@ import org.json.JSONObject;
 final class Bridge {
     private Bridge() {}
     static { System.loadLibrary("orbit_cast"); }
+    // -1 loads the Quest setting, 0 and 1 choose English and Russian.
+    static native int language(String filesDir,int selection);
     static native long listen(String ip, int prefix);
     static native String status();
     static native boolean approve(long id, String code);

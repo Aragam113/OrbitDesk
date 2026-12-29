@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:metavr="http://schemas.meta.com/metavr-sdk"
-    package="local.orbitdesk.quest" android:versionCode="20" android:versionName="0.6.4">
+    package="local.orbitdesk.quest" android:versionCode="21" android:versionName="0.6.5">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34" />
     <metavr:uses-metavr-sdk metavr:minSdkVersion="69" metavr:targetSdkVersion="207" />
     <uses-permission android:name="android.permission.INTERNET" />

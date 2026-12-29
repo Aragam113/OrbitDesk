@@ -1,5 +1,6 @@
 //! Standalone headset-to-PC stream. The Quest is the server. No desktop control
 //! handshake or remote-input/control messages are accepted on this endpoint.
+use crate::language::tr;
 use crate::{
     discovery::{self, Announcer, Candidate, Lan, Service},
     link,
@@ -177,12 +178,12 @@ impl View {
             })
         })
         .await
-        .context("Нет ответа со шлема")?
+        .context(tr("No response from the headset", "Нет ответа со шлема"))?
     }
     pub async fn wait(&mut self) -> Result<Format> {
         let format = timeout(DECIDE, link::recv::<Format>(&mut self.recv))
             .await
-            .context("Время подтверждения истекло")??
+            .context(tr("Approval timed out", "Время подтверждения истекло"))??
             .validate()?;
         ensure!(
             !format.mic || self.voice_capable,
@@ -238,9 +239,10 @@ impl Kind {
         self.check(n)?;
         let pts = u64::from_be_bytes(header[4..].try_into()?);
         let mut data = vec![0; n];
-        timeout(SETUP, rx.read_exact(&mut data))
-            .await
-            .context("Не удалось получить данные со шлема. Проверьте Wi-Fi.")??;
+        timeout(SETUP, rx.read_exact(&mut data)).await.context(tr(
+            "Cannot receive headset data. Check Wi-Fi.",
+            "Не удалось получить данные со шлема. Проверьте Wi-Fi.",
+        ))??;
         Ok(Packet { pts, data })
     }
     pub async fn write(self, tx: &mut SendStream, p: &Packet) -> Result<()> {

@@ -32,13 +32,13 @@ public final class Immersive extends NativeActivity {
         super.onStop();
     }
     // Called on the OpenXR render thread only after an explicit button press.
-    public void openCast() {
+    public void openCast(boolean russian) {
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
             try {
                 startActivity(Panel.intent(this).putExtra("fromVr",true));
             } catch (RuntimeException e) {
-                Toast.makeText(this, "Откройте OrbitDesk в библиотеке Quest.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, russian?"Откройте OrbitDesk в библиотеке Quest.":"Open OrbitDesk in the Quest library.", Toast.LENGTH_SHORT).show();
             }
         });
     }

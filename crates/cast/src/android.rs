@@ -7,6 +7,7 @@ use jni::{
     sys::{jboolean, jint, jlong, jstring},
 };
 use orbit_wire::cast::{Format, Kind, Packet};
+use orbit_wire::language::Language;
 use parking_lot::Mutex;
 use std::{
     net::Ipv4Addr,
@@ -26,6 +27,30 @@ static RUNTIME: LazyLock<Option<Runtime>> = LazyLock::new(|| {
 
 fn read(env: &mut JNIEnv<'_>, value: JString<'_>) -> Option<String> {
     env.get_string(&value).ok().map(|s| s.into())
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_local_orbitdesk_cast_Bridge_language(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    dir: JString<'_>,
+    selection: jint,
+) -> jint {
+    let Some(path) = read(&mut env, dir) else {
+        return -1;
+    };
+    let dir = std::path::Path::new(&path);
+    let language = match selection {
+        -1 => Language::load(dir),
+        0 => Language::English,
+        1 => Language::Russian,
+        _ => return -1,
+    };
+    if selection >= 0 && language.save(dir).is_err() {
+        return -1;
+    }
+    language.activate();
+    jint::from(language == Language::Russian)
 }
 
 #[unsafe(no_mangle)]

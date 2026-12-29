@@ -15,21 +15,21 @@ The Windows preferences live in `%LOCALAPPDATA%\OrbitDesk\settings.json`. Quest 
 
 ## Verify a download
 
-Get [SHA256SUMS.txt](https://github.com/Aragam113/OrbitDesk/releases/download/v0.6.4/SHA256SUMS.txt) and the desired asset from the same release. For example, from your download folder run
+Get [SHA256SUMS.txt](https://github.com/Aragam113/OrbitDesk/releases/download/v0.6.5/SHA256SUMS.txt) and the desired asset from the same release. For example, from your download folder run
 
 ```powershell
-$file = 'OrbitDesk-0.6.4-Windows.zip'
+$file = 'OrbitDesk-0.6.5-Windows.zip'
 $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
 $expected = Get-Content -LiteralPath .\SHA256SUMS.txt
 if ($expected -notcontains "$hash  $file") { throw 'Checksum mismatch' }
 "Verified $file"
 ```
 
-For the APK or source ZIP, change `$file` to its exact filename. There are two spaces between the digest and the filename. The ZIP also includes `dist\SHA256SUMS.txt` for its extracted program files. Checksums detect mismatches. Authenticity also depends on the security of the download source. Windows EXE and DLL files in 0.6.4 have no Authenticode signature.
+For the APK or source ZIP, change `$file` to its exact filename. There are two spaces between the digest and the filename. The ZIP also includes `dist\SHA256SUMS.txt` for its extracted program files. Checksums detect mismatches. Authenticity also depends on the security of the download source. Windows EXE and DLL files in 0.6.5 have no Authenticode signature.
 
 ## Updates and signing
 
-The APK is signed. Check it with Android SDK Build Tools [apksigner](https://developer.android.com/tools/apksigner) using `apksigner verify --verbose --print-certs OrbitDesk-Quest.apk`. The **certificate** SHA-256 for the public 0.6.4 APK is
+The APK is signed. Check it with Android SDK Build Tools [apksigner](https://developer.android.com/tools/apksigner) using `apksigner verify --verbose --print-certs OrbitDesk-Quest.apk`. The **certificate** SHA-256 for the public 0.6.5 APK is
 
 ```text
 e9a890e0ca8c1cf247339a53c11e808804a89c0b4d20f5e32b3f46aa3dae5130

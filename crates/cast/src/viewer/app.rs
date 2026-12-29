@@ -1,6 +1,8 @@
 use super::theme::{BG, CORAL as SALMON, EDGE, GREEN, INK, PANEL as SURFACE, SUB};
 use super::{Arc, Candidate, Duration, Instant, Phase, Stats, Stream};
 use egui::{self, Align, Color32 as Color, Frame, Layout, RichText, Stroke, Ui, vec2};
+use orbit_wire::language::tr;
+use orbit_wire::trf;
 use std::{net::Ipv4Addr, sync::atomic::Ordering};
 use tokio::{runtime::Handle, task::JoinHandle};
 
@@ -60,21 +62,30 @@ impl Voice {
 
     pub fn short(self) -> &'static str {
         match self {
-            Self::Active => "Микрофон Quest",
-            Self::Waiting => "Ожидаем голос",
-            Self::MutedHere => "Заглушён на ПК",
-            Self::MutedOnQuest => "Выключен в Quest",
-            Self::Busy => "Микрофон занят",
-            Self::Permission => "Нет доступа в Quest",
-            Self::Cable => "Нет VB-CABLE",
+            Self::Active => tr("Quest microphone", "Микрофон Quest"),
+            Self::Waiting => tr("Waiting for voice", "Ожидаем голос"),
+            Self::MutedHere => tr("Muted on PC", "Заглушён на ПК"),
+            Self::MutedOnQuest => tr("Off on Quest", "Выключен в Quest"),
+            Self::Busy => tr("Mic in use", "Микрофон занят"),
+            Self::Permission => tr("Quest access denied", "Нет доступа в Quest"),
+            Self::Cable => tr("VB-CABLE missing", "Нет VB-CABLE"),
         }
     }
     pub fn description(self) -> (&'static str, Color) {
         match self {
-            Self::Active => ("Вход в Discord · CABLE Output", GREEN),
-            Self::Waiting => ("Ждём голосовой канал", SUB),
-            Self::Busy => ("Микрофон занят игрой", SALMON),
-            Self::Permission => ("Проверьте доступ в Quest", SALMON),
+            Self::Active => (
+                tr(
+                    "Discord input · CABLE Output",
+                    "Вход в Discord · CABLE Output",
+                ),
+                GREEN,
+            ),
+            Self::Waiting => (tr("Waiting for voice channel", "Ждём голосовой канал"), SUB),
+            Self::Busy => (tr("Game is using the mic", "Микрофон занят игрой"), SALMON),
+            Self::Permission => (
+                tr("Check Quest permissions", "Проверьте доступ в Quest"),
+                SALMON,
+            ),
             Self::Cable => (self.short(), SALMON),
             _ => (self.short(), SUB),
         }
@@ -171,12 +182,14 @@ fn pc_switch(ui: &mut Ui, pc: &super::pc_audio::PcAudio) {
         ui.spacing_mut().icon_width = 21.;
         ui.spacing_mut().icon_spacing = 9.;
         let tint = if enabled { GREEN } else { INK };
-        let label = RichText::new("Звук ПК в Quest")
+        let label = RichText::new(tr("PC audio to Quest", "Звук ПК в Quest"))
             .size(17.)
             .strong()
             .color(tint);
-        let hint =
-            "Передаёт звук Discord и других приложений в шлем. Микрофон включается отдельно.";
+        let hint = tr(
+            "Sends Discord and other apps to your headset. Enable the microphone separately.",
+            "Передаёт звук Discord и других приложений в шлем. Микрофон включается отдельно.",
+        );
         if ui
             .checkbox(&mut enabled, label)
             .on_hover_text(hint)
@@ -195,7 +208,11 @@ fn mic_controls(ui: &mut Ui, mic: &super::mic::Mic) {
         } else {
             0
         };
-        ui.label(RichText::new("Микрофон Quest").strong().size(16.));
+        ui.label(
+            RichText::new(tr("Quest microphone", "Микрофон Quest"))
+                .strong()
+                .size(16.),
+        );
         let (r, _) = ui.allocate_exact_size(vec2(66., 15.), egui::Sense::hover());
         let peak = (f32::from(level) / 100.).sqrt();
         for n in 0..12 {
@@ -216,9 +233,9 @@ fn mic_controls(ui: &mut Ui, mic: &super::mic::Mic) {
             if button(
                 ui,
                 if muted {
-                    "Вернуть голос"
+                    tr("Unmute", "Вернуть голос")
                 } else {
-                    "Заглушить"
+                    tr("Mute", "Заглушить")
                 },
                 false,
             ) {
@@ -228,9 +245,10 @@ fn mic_controls(ui: &mut Ui, mic: &super::mic::Mic) {
     });
     if mic.missing.load(Ordering::Acquire) {
         ui.label(
-            RichText::new(
+            RichText::new(tr(
+                "Enable CABLE Input and CABLE Output in Windows. Voice is kept off the speakers.",
                 "Включите CABLE Input и CABLE Output в Windows. Голос на динамики не выводится.",
-            )
+            ))
             .size(14.)
             .color(SALMON),
         );
@@ -256,23 +274,23 @@ fn pc_controls(ui: &mut Ui, pc: &super::pc_audio::PcAudio) {
         use orbit_wire::monitor::Playout;
         let output = pc.playout();
         let (status, tint) = if !pc.enabled() {
-            ("Выключен", SUB)
+            (tr("Off", "Выключен"), SUB)
         } else if hr != 0 {
-            ("Ошибка звука", SALMON)
+            (tr("Audio error", "Ошибка звука"), SALMON)
         } else if !pc.ready.load(Ordering::Acquire) {
-            ("Подключаем…", SUB)
+            (tr("Connecting…", "Подключаем…"), SUB)
         } else if output == Some(Playout::Failed) {
-            ("Ошибка Quest", SALMON)
+            (tr("Quest error", "Ошибка Quest"), SALMON)
         } else if output == Some(Playout::Muted) {
-            ("В шлеме 0 %", SUB)
+            (tr("Headset at 0%", "В шлеме 0 %"), SUB)
         } else if gain == 0 {
-            ("Без звука", SUB)
+            (tr("Muted", "Без звука"), SUB)
         } else if pc.level.load(Ordering::Relaxed) == 0 {
-            ("Тишина на ПК", SUB)
+            (tr("PC is silent", "Тишина на ПК"), SUB)
         } else if output == Some(Playout::Playing) {
-            ("Играет в Quest", GREEN)
+            (tr("Playing on Quest", "Играет в Quest"), GREEN)
         } else {
-            ("Отправляем…", SUB)
+            (tr("Sending…", "Отправляем…"), SUB)
         };
         if pc.enabled() && hr == 0 {
             let peak = (f32::from(pc.level.load(Ordering::Relaxed)) / 100.).sqrt();
@@ -291,9 +309,14 @@ fn pc_controls(ui: &mut Ui, pc: &super::pc_audio::PcAudio) {
     let hr = pc.error.load(Ordering::Acquire);
     if pc.enabled() && hr != 0 {
         let text = if hr == -1 {
-            "Звуковой канал недоступен. Переподключите Quest.".to_owned()
+            tr(
+                "Audio unavailable. Reconnect Quest.",
+                "Звуковой канал недоступен. Переподключите Quest.",
+            )
+            .to_owned()
         } else {
-            format!(
+            trf!(
+                "App audio unavailable (0x{:08X}). Requires Windows 11 or build 20348+. Turn PC audio off and back on.",
                 "Звук приложений недоступен (0x{:08X}). Нужна Windows 11 или сборка 20348+. Выключите и снова включите звук ПК.",
                 hr as u32
             )
@@ -398,7 +421,7 @@ impl Viewer {
                                 self.connect(ctx, d, false);
                                 return;
                             }
-                            self.message="Шлем не ответил. Сверьте адрес и проверьте, что панель Cast открыта.".into();
+                            self.message=tr("No headset response. Check the address and open the Cast panel.", "Шлем не ответил. Сверьте адрес и проверьте, что панель Cast открыта.").into();
                         } else if let Some(d) = self.observe(found, now) {
                             self.connect(ctx, d, true);
                             return;
@@ -406,7 +429,11 @@ impl Viewer {
                     }
                     _ => {
                         self.unique = None;
-                        self.message = "Не удалось выполнить поиск. Проверьте сеть.".into();
+                        self.message = tr(
+                            "Discovery failed. Check your network.",
+                            "Не удалось выполнить поиск. Проверьте сеть.",
+                        )
+                        .into();
                     }
                 }
             } else {
@@ -428,8 +455,11 @@ impl Viewer {
         {
             self.scan(Some(ip))
         } else {
-            self.message =
-                "Введите локальный IPv4 с панели Quest, например 192.168.1.25.".to_string();
+            self.message = tr(
+                "Enter the local IPv4 shown on Quest, for example 192.168.1.25.",
+                "Введите локальный IPv4 с панели Quest, например 192.168.1.25.",
+            )
+            .to_string();
         }
     }
     fn connect(&mut self, ctx: &egui::Context, device: Candidate, unique: bool) {
@@ -455,18 +485,18 @@ impl Viewer {
                 biased;
                 _ = wait_for_stop(stop_key) => {
                     task.silence();
-                    task.phase(Phase::Ended("Трансляция остановлена".into()));
+                    task.phase(Phase::Ended(tr("Sharing stopped", "Трансляция остановлена").into()));
                     return;
                 }
                 r = task.connect(device, unique) => r,
             };
             let info = match result {
-                Ok(()) => "Сеанс завершён на шлеме.".to_owned(),
+                Ok(()) => tr("Session ended on Quest.", "Сеанс завершён на шлеме.").to_owned(),
                 Err(e) => {
                     if matches!(task.stats.lock().phase, Phase::Watching(_))
                         && e.chain().count() == 1
                     {
-                        "Связь со шлемом прервана. Откройте панель Cast для повторного подключения."
+                        tr("Headset connection lost. Open the Cast panel to reconnect.", "Связь со шлемом прервана. Откройте панель Cast для повторного подключения.")
                             .to_owned()
                     } else {
                         e.to_string()
@@ -520,7 +550,7 @@ impl Viewer {
                             p.add(egui::Shape::line(vec![c+vec2(0.,-19.),c+vec2(0.,-23.),c+vec2(26.,-23.),c+vec2(26.,0.),c+vec2(19.,0.)],Stroke::new(2.4_f32,INK)));
                             ui.label(RichText::new("Quest Cast").size(23.).strong());
                             ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
-                                badge(ui,if code.is_some(){"ПОДКЛЮЧЕНИЕ"}else{"ПО WI-FI"});
+                                badge(ui,if code.is_some(){tr("CONNECTING", "ПОДКЛЮЧЕНИЕ")}else{tr("WI-FI", "ПО WI-FI")});
                             });
                         });
                         ui.add_space(6.);
@@ -528,40 +558,40 @@ impl Viewer {
                             let ip=self.link.as_ref().map(|l|l.ip.to_string()).unwrap_or_default();
                             card().show(ui,|ui|{
                                 ui.set_min_width(ui.available_width());
-                                let title=if code.is_empty(){"Устанавливаем соединение"}else if quick{"Подтвердите в Quest"}else{"Сверьте код в шлеме"};
+                                let title=if code.is_empty(){tr("Connecting to Quest", "Устанавливаем соединение")}else if quick{tr("Confirm on Quest", "Подтвердите в Quest")}else{tr("Check the code in your headset", "Сверьте код в шлеме")};
                                 ui.label(RichText::new(title).size(27.).strong());
                                 if !code.is_empty(){
                                     if quick{
-                                        ui.label(RichText::new("В шлеме выберите режим и нажмите «Запустить фон». Микрофон можно включить отдельно.").color(SUB).size(17.));
+                                        ui.label(RichText::new(tr("Choose a mode on Quest and select “Start in background”. The microphone is optional.", "В шлеме выберите режим и нажмите «Запустить фон». Микрофон можно включить отдельно.")).color(SUB).size(17.));
                                     }else{
                                     ui.label(RichText::new(code).monospace().size(51.).color(GREEN).strong());
-                                    ui.label(RichText::new("Выберите режим в шлеме и подтвердите совпадение цифр.").color(SUB).size(17.));
+                                    ui.label(RichText::new(tr("Choose a mode in your headset and confirm the numbers match.", "Выберите режим в шлеме и подтвердите совпадение цифр.")).color(SUB).size(17.));
                                     }
                                     if let Some(link)=&self.link{
                                         ui.add_space(2.);
                                         pc_switch(ui,&link.stream.pc);
-                                        ui.label(RichText::new("Передавать в шлем звук Discord и других приложений Windows.").size(15.).color(SUB));
+                                        ui.label(RichText::new(tr("Send Discord and other Windows audio to your headset.", "Передавать в шлем звук Discord и других приложений Windows.")).size(15.).color(SUB));
                                     }
                                 }else{ui.spinner();}
                                 ui.add_space(6.);
                                 ui.horizontal(|ui|{
-                                    if button(ui,"Отменить",false){self.end(ctx,String::new());}
+                                    if button(ui,tr("Cancel", "Отменить"),false){self.end(ctx,String::new());}
                                     ui.label(RichText::new(format!("Quest   ·   {ip}")).color(SUB));
                                 });
                             });
                         }else{
                             card().show(ui,|ui|{
                                 ui.set_min_width(ui.available_width());
-                                ui.label(RichText::new("Звук ПК и показ игр Quest").size(29.).strong());
-                                ui.label(RichText::new("Откройте «Фоновый режим» в OrbitDesk на Quest или нажмите «Фон» под монитором. Единственный шлем подключится автоматически.").size(17.).color(SUB));
+                                ui.label(RichText::new(tr("PC audio and Quest casting", "Звук ПК и показ игр Quest")).size(29.).strong());
+                                ui.label(RichText::new(tr("Open “Background mode” on Quest or select “Cast” below a monitor. A single headset connects automatically.", "Откройте «Фоновый режим» в OrbitDesk на Quest или нажмите «Фон» под монитором. Единственный шлем подключится автоматически.")).size(17.).color(SUB));
                                 ui.add_space(5.);
                                 ui.separator();
                                 if self.devices.is_empty(){
                                     ui.horizontal(|ui|{
                                         ui.add(egui::Spinner::new().size(19.).color(GREEN));
-                                        ui.label(RichText::new("Ищем шлем в локальной сети").size(17.).strong());
+                                        ui.label(RichText::new(tr("Looking for a headset on your network", "Ищем шлем в локальной сети")).size(17.).strong());
                                         ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
-                                            if button(ui,"Обновить",false){self.message.clear();self.scan(None);}
+                                            if button(ui,tr("Refresh", "Обновить"),false){self.message.clear();self.scan(None);}
                                         });
                                     });
                                 }else{
@@ -570,7 +600,7 @@ impl Viewer {
                                             ui.label(RichText::new("Quest").strong().size(19.).color(GREEN));
                                             ui.label(RichText::new(device.ip.to_string()).monospace().size(16.));
                                             ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
-                                                if button(ui,"Подключиться",true){selected=Some(device.clone());}
+                                                if button(ui,tr("Connect", "Подключиться"),true){selected=Some(device.clone());}
                                             });
                                         });
                                     }
@@ -579,14 +609,14 @@ impl Viewer {
                             ui.add_space(3.);
                             card().show(ui,|ui|{
                                 ui.set_min_width(ui.available_width());
-                                ui.label(RichText::new("Подключиться по адресу шлема").size(18.).strong());
+                                ui.label(RichText::new(tr("Connect by headset address", "Подключиться по адресу шлема")).size(18.).strong());
                                 ui.horizontal(|ui|{
                                     let w=(ui.available_width()-189.).max(170.);
                                     let r=ui.add(egui::TextEdit::singleline(&mut self.address)
                                         .char_limit(15).desired_width(w).margin(egui::Margin::symmetric(11,10))
-                                        .font(egui::FontId::monospace(17.)).hint_text(RichText::new("IPv4 с панели Quest").color(SUB).size(16.)));
+                                        .font(egui::FontId::monospace(17.)).hint_text(RichText::new(tr("IPv4 from Quest", "IPv4 с панели Quest")).color(SUB).size(16.)));
                                     let waiting=self.search.as_ref().is_some_and(|s|s.manual);
-                                    if button(ui,if waiting{"Поиск…"}else{"Подключиться"},!waiting && !self.address.is_empty())
+                                    if button(ui,if waiting{tr("Searching…", "Поиск…")}else{tr("Connect", "Подключиться")},!waiting && !self.address.is_empty())
                                         || r.lost_focus()&&ui.input(|i|i.key_pressed(egui::Key::Enter)){
                                         self.manual();
                                     }
@@ -597,7 +627,7 @@ impl Viewer {
                             });
                         }
                         ui.add_space(5.);
-                        ui.label(RichText::new("Соединение по локальной сети. Микрофон включается только в шлеме.").size(15.).color(SUB));
+                        ui.label(RichText::new(tr("Local connection. Enable the microphone on the headset only.", "Соединение по локальной сети. Микрофон включается только в шлеме.")).size(15.).color(SUB));
                     });
                 });
             });
@@ -624,13 +654,13 @@ impl Viewer {
                         ui.set_width(ui.available_width().min(680.));
                         ui.horizontal(|ui|{
                             ui.label(RichText::new("Quest Cast").size(23.).strong());
-                            ui.with_layout(Layout::right_to_left(Align::Center),|ui|badge(ui,"QUEST ПОДКЛЮЧЁН"));
+                            ui.with_layout(Layout::right_to_left(Align::Center),|ui|badge(ui,tr("QUEST CONNECTED", "QUEST ПОДКЛЮЧЁН")));
                         });
                         ui.add_space(4.);
                         card().show(ui,|ui|{
                             ui.set_min_width(ui.available_width());
-                            ui.label(RichText::new(if mic{"Звук ПК и микрофон"}else{"Только звук ПК"}).size(29.).strong());
-                            ui.label(RichText::new("В шлеме будет слышно Discord и другие приложения Windows. Экран и звук игры остаются на Quest.").size(17.).color(SUB));
+                            ui.label(RichText::new(if mic{tr("PC audio and mic", "Звук ПК и микрофон")}else{tr("PC audio only", "Только звук ПК")}).size(29.).strong());
+                            ui.label(RichText::new(tr("Hear Discord and other Windows apps in your headset. Game video and sound stay on Quest.", "В шлеме будет слышно Discord и другие приложения Windows. Экран и звук игры остаются на Quest.")).size(17.).color(SUB));
                             ui.add_space(6.);
                             pc_controls(ui,pc);
                             if mic{mic_controls(ui,&link.stream.mic);}
@@ -639,11 +669,11 @@ impl Viewer {
                             ui.horizontal(|ui|{
                                 ui.label(RichText::new(format!("Quest   ·   {}",link.ip)).color(SUB));
                                 ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
-                                    if button(ui,"Остановить",false){stop=true;}
+                                    if button(ui,tr("Stop", "Остановить"),false){stop=true;}
                                 });
                             });
                         });
-                        ui.label(RichText::new(if mic{"В Discord выберите вход CABLE Output. Выход оставьте как обычно. Окно можно свернуть."}else{"Микрофон Quest выключен. Для разговора включите его в шлеме при подключении."}).size(15.).color(SUB));
+                        ui.label(RichText::new(if mic{tr("In Discord, select CABLE Output as input. Keep your usual output. You can minimize this window.", "В Discord выберите вход CABLE Output. Выход оставьте как обычно. Окно можно свернуть.")}else{tr("Quest mic is off. To talk, enable it in the headset when connecting.", "Микрофон Quest выключен. Для разговора включите его в шлеме при подключении.")}).size(15.).color(SUB));
                     });
                 });
             });
@@ -656,20 +686,20 @@ impl Viewer {
         let Some(link) = &mut self.link else { return };
         let sound = &link.stream.sound;
         let audio = if !format.audio {
-            "Без звука"
+            tr("Muted", "Без звука")
         } else if sound.failed.load(Ordering::Acquire) {
-            "Нет аудиовыхода"
+            tr("No audio output", "Нет аудиовыхода")
         } else if !sound.ready.load(Ordering::Acquire) {
-            "Подключаем…"
+            tr("Connecting…", "Подключаем…")
         } else if self.muted || self.volume == 0 {
-            "Без звука"
+            tr("Muted", "Без звука")
         } else if s
             .last_sound
             .is_none_or(|t| t.elapsed() > Duration::from_secs(3))
         {
-            "Тишина"
+            tr("Silent", "Тишина")
         } else {
-            "Стерео"
+            tr("Stereo", "Стерео")
         };
         let (img, wait) = link.stream.frames.lock().present(Instant::now());
         if let Some(img) = img {
@@ -692,18 +722,21 @@ impl Viewer {
                 )
                 .show(ctx, |ui| {
                     ui.horizontal(|ui| {
-                        badge(ui, "В ЭФИРЕ");
+                        badge(ui, tr("LIVE", "В ЭФИРЕ"));
                         ui.label(
-                            RichText::new(format!(
+                            RichText::new(trf!(
+                                "{}p  ·  {:.0} fps  ·  {:.1} Mbps",
                                 "{}p  ·  {:.0} кадр/с  ·  {:.1} Мбит/с",
-                                format.height, s.rate, s.mbps
+                                format.height,
+                                s.rate,
+                                s.mbps
                             ))
                             .color(INK)
                             .size(15.),
                         );
                         if ui.available_width() > 390. {
                             ui.label(
-                                RichText::new(format!("{} мс RTT", s.rtt))
+                                RichText::new(trf!("{} ms RTT", "{} мс RTT", s.rtt))
                                     .color(SUB)
                                     .size(14.),
                             );
@@ -712,7 +745,9 @@ impl Viewer {
                             if ui
                                 .add(
                                     egui::Button::new(
-                                        RichText::new("Остановить").color(SALMON).strong(),
+                                        RichText::new(tr("Stop", "Остановить"))
+                                            .color(SALMON)
+                                            .strong(),
                                     )
                                     .fill(Color::from_rgb(63, 40, 44))
                                     .corner_radius(10.),
@@ -738,9 +773,12 @@ impl Viewer {
                         }
                     } else {
                         ui.label(
-                            RichText::new("Для звука ПК в шлеме обновите OrbitDesk на Quest.")
-                                .color(SUB)
-                                .size(14.),
+                            RichText::new(tr(
+                                "Update OrbitDesk on Quest to hear PC audio.",
+                                "Для звука ПК в шлеме обновите OrbitDesk на Quest.",
+                            ))
+                            .color(SUB)
+                            .size(14.),
                         );
                     }
                     ui.horizontal(|ui| {
@@ -751,9 +789,9 @@ impl Viewer {
                             if button(
                                 ui,
                                 if self.muted {
-                                    "Вернуть звук игры"
+                                    tr("Unmute game", "Вернуть звук игры")
                                 } else {
-                                    "Заглушить игру"
+                                    tr("Mute game", "Заглушить игру")
                                 },
                                 false,
                             ) {
@@ -770,13 +808,14 @@ impl Viewer {
                             RichText::new(if format.audio {
                                 audio
                             } else {
-                                "Звук игры отключён на Quest"
+                                tr("Game audio is off on Quest", "Звук игры отключён на Quest")
                             })
                             .color(SUB)
                             .size(14.),
                         );
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if button(ui, "На весь экран   F11", false) {
+                            if button(ui, tr("Full screen   F11", "На весь экран   F11"), false)
+                            {
                                 toggle = true;
                             }
                         });
@@ -802,7 +841,10 @@ impl Viewer {
                     ui.painter().text(
                         room.center(),
                         egui::Align2::CENTER_CENTER,
-                        "Ожидание изображения со шлема…",
+                        tr(
+                            "Waiting for headset video…",
+                            "Ожидание изображения со шлема…",
+                        ),
                         egui::FontId::proportional(20.),
                         SUB,
                     );
@@ -821,10 +863,11 @@ impl Viewer {
                                 .inner_margin(6)
                                 .show(ui, |ui| {
                                     ui.horizontal(|ui| {
-                                        if button(ui, "В окно   Esc", false) {
+                                        if button(ui, tr("Windowed   Esc", "В окно   Esc"), false)
+                                        {
                                             toggle = true;
                                         }
-                                        if button(ui, "Остановить", false) {
+                                        if button(ui, tr("Stop", "Остановить"), false) {
                                             stop = true;
                                         }
                                     });
@@ -1118,10 +1161,10 @@ mod tests {
         stream.mic.missing.store(true, Ordering::Release);
         assert_eq!(panel.status().microphone, Some(Voice::Cable));
         stream.pc.set(true);
-        stream.phase(Phase::Ended("Показ завершён".into()));
+        stream.phase(Phase::Ended("Sharing ended".into()));
         panel.update(&ctx, false, None);
         assert!(!panel.status().active());
-        assert_eq!(panel.message, "Показ завершён");
+        assert_eq!(panel.message, "Sharing ended");
         assert!(!stream.pc.enabled());
         assert!(stream.mic.muted.load(Ordering::Acquire));
     }
@@ -1295,7 +1338,7 @@ mod tests {
                             {
                                 if page == "quick" {
                                     assert!(!t.galley.text().contains("0753"));
-                                    assert!(!t.galley.text().contains("Сверьте код"));
+                                    assert!(!t.galley.text().contains("Check the code"));
                                 }
                                 let r = t.visual_bounding_rect();
                                 assert!(

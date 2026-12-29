@@ -1,5 +1,7 @@
 use anyhow::{Result, bail, ensure};
 use bytes::Bytes;
+use orbit_wire::language::tr;
+use orbit_wire::trf;
 use orbit_wire::{
     Client, Input, MAX_PANELS, Point, Server, Session,
     discovery::{Candidate, scan},
@@ -205,10 +207,10 @@ impl Network {
                 if !shared.muted.load(Ordering::Relaxed) {
                     let list=match scan(ip).await{
                         Ok(list)=>list,
-                        Err(e)=>{*shared.phase.lock()=Stage::Error(format!("Поиск не удался • {e}"));return}
+                        Err(e)=>{*shared.phase.lock()=Stage::Error(trf!("Discovery failed • {e}", "Поиск не удался • {e}"));return}
                     };
                     *shared.notice.lock()=if ip.is_some() && list.is_empty(){
-                        "ПК не ответил. Откройте OrbitDesk на ПК и проверьте доступ через брандмауэр.".into()
+                        tr("No PC response. Open OrbitDesk on the PC and check firewall access.", "ПК не ответил. Откройте OrbitDesk на ПК и проверьте доступ через брандмауэр.").into()
                     }else{String::new()};
                     *shared.single.lock()=match list.as_slice() {
                         [candidate] if ip.is_none()=>Some((std::time::Instant::now(),candidate.clone())),
@@ -290,8 +292,8 @@ impl Network {
             s.input.store(false, Ordering::Release);
             s.muted.store(true, Ordering::Relaxed);
             *s.phase.lock() = Stage::Error(match result {
-                Ok(()) => "Показ завершён".into(),
-                Err(e) => format!("Соединение прервано • {e:#}"),
+                Ok(()) => tr("Sharing ended", "Показ завершён").into(),
+                Err(e) => trf!("Disconnected • {e:#}", "Соединение прервано • {e:#}"),
             });
         }));
     }
@@ -307,7 +309,13 @@ impl Network {
             && tx.try_send(msg).is_err()
         {
             // Never drop a button-up while retaining the active session.
-            self.fail("Пропала связь с ПК. Подключитесь снова.".into());
+            self.fail(
+                tr(
+                    "Connection to PC lost. Reconnect to continue.",
+                    "Пропала связь с ПК. Подключитесь снова.",
+                )
+                .into(),
+            );
         }
     }
     pub fn input(&mut self, cmd: Input) {
@@ -420,7 +428,10 @@ async fn rediscover(ip: Ipv4Addr, can_scan: bool) -> Result<(Candidate, bool)> {
             return Ok((peer, false));
         }
     }
-    bail!("ПК не ответил. Откройте OrbitDesk на компьютере.")
+    bail!(tr(
+        "No response. Open OrbitDesk on your PC.",
+        "ПК не ответил. Откройте OrbitDesk на компьютере."
+    ))
 }
 
 async fn run(
@@ -441,17 +452,21 @@ async fn run(
         let steam = match commands.recv().await {
             Some(Client::Confirm) => false,
             Some(Client::ConfirmSteam) => true,
-            _ => bail!("Сопряжение отменено"),
+            _ => bail!(tr("Pairing canceled", "Сопряжение отменено")),
         };
         let (manifest, control) = pending.confirm_mode(steam).await?;
         if steam && !control.launch_game {
-            *shared.notice.lock() = "На ПК разрешён только рабочий стол".into();
+            *shared.notice.lock() = tr(
+                "PC allows desktop only",
+                "На ПК разрешён только рабочий стол",
+            )
+            .into();
         }
         Ok::<_, anyhow::Error>((manifest, control))
     };
     let (manifest, control) = tokio::select! {
-        result=timeout(link::DECISION_TIME,session)=>result.map_err(|_|anyhow::anyhow!("Истекло время подтверждения"))??,
-        _=conn.closed()=>bail!("ПК завершил сопряжение"),
+        result=timeout(link::DECISION_TIME,session)=>result.map_err(|_|anyhow::anyhow!(tr("Approval timed out", "Истекло время подтверждения")))??,
+        _=conn.closed()=>bail!(tr("PC ended pairing", "ПК завершил сопряжение")),
     };
     shared.panels_v2.store(control.panels_v2, Ordering::Relaxed);
     shared.cast_link.store(control.cast_link, Ordering::Release);
@@ -523,7 +538,10 @@ pub(crate) async fn receive_feed(
     if generation >> orbit_wire::MODE_SHIFT != s.mode_epoch.load(Ordering::Acquire) {
         return Ok(());
     }
-    ensure!((panel as usize) < count, "Неверный номер экрана");
+    ensure!(
+        (panel as usize) < count,
+        tr("Invalid screen number", "Неверный номер экрана")
+    );
     let mut through = 0u32;
     let mut previous = None;
     while let Ok(f) = read_with_progress(&c, &mut r, &s, previous.take()).await {
@@ -532,7 +550,7 @@ pub(crate) async fn receive_feed(
             if s.pcvr.load(Ordering::Acquire) {
                 ensure!(
                     orbit_pcvr::View::split(&f.data).is_some(),
-                    "Некорректный стереокадр"
+                    tr("Invalid stereo frame", "Некорректный стереокадр")
                 );
             }
             s.bytes[panel as usize].fetch_add(f.data.len() as u32, Ordering::Relaxed);
@@ -604,7 +622,7 @@ async fn stream(
             Some(result)=tasks.join_next()=>return result?,
             result=c.accept_uni()=>{
                 let r=result?;
-                ensure!(feeds.len()<16,"Слишком много потоков");
+                ensure!(feeds.len()<16,tr("Too many streams", "Слишком много потоков"));
                 feeds.spawn(receive_feed(c.clone(),r,shared.clone(),manifest.panels.len()));
             }
             Some(result)=feeds.join_next()=>{result??;}
@@ -686,12 +704,12 @@ async fn stream(
                 Some(Server::InputEnabled(allow)) if !manifest.pcvr=>shared.input.store(allow,Ordering::Relaxed),
                 Some(Server::InputDeclined) if control.panels_v2 =>shared.declined.store(true,Ordering::Release),
                 Some(Server::Interrupted{panel,through,issue}) if control.panels_v2 => {
-                    ensure!((panel as usize)<manifest.panels.len(),"Неизвестный экран");
+                    ensure!((panel as usize)<manifest.panels.len(),tr("Unknown screen", "Неизвестный экран"));
                     shared.panels[panel as usize].lock().interrupt(through,issue);
                 }
                 Some(Server::Notice(text))=>*shared.notice.lock()=text.chars().take(160).collect(),
                 Some(Server::End(reason))=>bail!("{reason}"),
-                _=>bail!("Неожиданная команда ПК"),
+                _=>bail!(tr("Unexpected PC command", "Неожиданная команда ПК")),
             }
         }
     }
@@ -704,16 +722,28 @@ fn validate_switch(
     request: Option<bool>,
 ) -> Result<()> {
     let Some(n) = previous.mode_epoch else {
-        bail!("Смена режима не разрешена")
+        bail!(tr(
+            "Mode switching is disabled",
+            "Смена режима не разрешена"
+        ))
     };
     ensure!(
         next.mode_epoch == Some(n + 1)
             && previous.pcvr != next.pcvr
             && next.audio == original.audio,
-        "Неверное подтверждение перехода"
+        tr(
+            "Invalid switch confirmation",
+            "Неверное подтверждение перехода"
+        )
     );
     if next.pcvr {
-        ensure!(request == Some(true), "Запуск PCVR не подтверждён в шлеме");
+        ensure!(
+            request == Some(true),
+            tr(
+                "PC VR was not approved in the headset",
+                "Запуск PCVR не подтверждён в шлеме"
+            )
+        );
     } else {
         ensure!(
             !original.pcvr
@@ -721,7 +751,7 @@ fn validate_switch(
                 && original.desktops == next.desktops
                 && original.mirror == next.mirror
                 && original.input_prompt == next.input_prompt,
-            "Изменился набор экранов"
+            tr("Screen selection changed", "Изменился набор экранов")
         );
     }
     Ok(())

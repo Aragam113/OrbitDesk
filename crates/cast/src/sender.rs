@@ -1,6 +1,7 @@
 //! There can be only one request per generation. A late permission result,
 //! stale notification or old encoder callback can never start a new session.
 use anyhow::{Context, Result, bail, ensure};
+use orbit_wire::language::tr;
 use orbit_wire::{
     cast::{self, Format, Kind, Packet, Request},
     discovery::Lan,
@@ -214,7 +215,10 @@ impl Session {
 pub fn listen(state: Shared, ip: Ipv4Addr, bits: u32) -> Result<i64> {
     ensure!(
         (8..=30).contains(&bits) && (ip.is_private() || ip.is_link_local()),
-        "Нужна домашняя сеть Wi-Fi с адресом IPv4"
+        tr(
+            "Connect to a home Wi-Fi network with an IPv4 address",
+            "Нужна домашняя сеть Wi-Fi с адресом IPv4"
+        )
     );
     let lan = Lan {
         name: "Wi-Fi".into(),
@@ -223,8 +227,13 @@ pub fn listen(state: Shared, ip: Ipv4Addr, bits: u32) -> Result<i64> {
     };
     let (stop, cancel) = oneshot::channel();
     let mut s = state.lock();
-    ensure!(s.stop.is_none(), "Показ уже запущен");
-    let id = s.id.checked_add(1).context("Слишком много запусков")?;
+    ensure!(
+        s.stop.is_none(),
+        tr("Sharing is already active", "Показ уже запущен")
+    );
+    let id =
+        s.id.checked_add(1)
+            .context(tr("Too many sessions", "Слишком много запусков"))?;
     *s = Session {
         id,
         phase: Phase::Waiting,
@@ -240,7 +249,7 @@ pub fn listen(state: Shared, ip: Ipv4Addr, bits: u32) -> Result<i64> {
             r=serve(state.clone(),id,lan)=>r,
         };
         let reason = match result {
-            Ok(()) => "ПК завершил сеанс".to_owned(),
+            Ok(()) => tr("The PC ended the session", "ПК завершил сеанс").to_owned(),
             Err(e) => e.to_string(),
         };
         state.lock().end(id, reason);
@@ -249,16 +258,19 @@ pub fn listen(state: Shared, ip: Ipv4Addr, bits: u32) -> Result<i64> {
 }
 
 async fn serve(state: Shared, id: i64, lan: Lan) -> Result<()> {
-    let (server, cert) =
-        cast::listen(lan.ip).context("Не удалось открыть Wi-Fi. Проверьте сеть и повторите.")?;
-    let announcer = cast::announce(lan.clone(), &cert)
-        .await
-        .context("Не удалось запустить поиск. Повторите через секунду.")?;
+    let (server, cert) = cast::listen(lan.ip).context(tr(
+        "Cannot access Wi-Fi. Check your network and try again.",
+        "Не удалось открыть Wi-Fi. Проверьте сеть и повторите.",
+    ))?;
+    let announcer = cast::announce(lan.clone(), &cert).await.context(tr(
+        "Could not start discovery. Try again in a second.",
+        "Не удалось запустить поиск. Повторите через секунду.",
+    ))?;
     let (client, request, peer) = tokio::select! {
-        r=announcer.serve()=>{r?;bail!("Поиск завершён")},
+        r=announcer.serve()=>{r?;bail!(tr("Discovery ended", "Поиск завершён"))},
         r=async {
             loop {
-                let hello=server.accept().await.context("Сервер остановлен")?;
+                let hello=server.accept().await.context(tr("Server stopped", "Сервер остановлен"))?;
                 let SocketAddr::V4(peer)=hello.remote_address() else {hello.refuse();continue};
                 if !lan.contains(*peer.ip()){hello.refuse();continue;}
                 let Ok(Ok(client))=timeout(Duration::from_secs(5),hello).await else {continue};
@@ -274,7 +286,7 @@ async fn serve(state: Shared, id: i64, lan: Lan) -> Result<()> {
     let (a, audio) = mpsc::channel(8);
     {
         let mut s = state.lock();
-        ensure!(s.active(id), "Сеанс отменён");
+        ensure!(s.active(id), tr("Session canceled", "Сеанс отменён"));
         s.code = request.code.clone();
         s.quick = request.quick;
         s.voice_capable = request.voice_capable;
@@ -289,14 +301,17 @@ async fn serve(state: Shared, id: i64, lan: Lan) -> Result<()> {
     }
     let format = tokio::select! {
         _=client.closed()=>return Ok(()),
-        r=timeout(cast::DECIDE,ok)=>r.context("Время подтверждения истекло")?.context("Отмена")?,
+        r=timeout(cast::DECIDE,ok)=>r.context(tr("Approval timed out", "Время подтверждения истекло"))?.context(tr("Cancel", "Отмена"))?,
     };
-    request.start(format).await.context("ПК отключился")?;
+    request
+        .start(format)
+        .await
+        .context(tr("PC disconnected", "ПК отключился"))?;
     tokio::select! {
         _=client.closed()=>Ok(()),
         r=receive_audio(&client,&state,id),if format.pc_sound=>r,
-        r=send(&client,Kind::Video,video),if !format.listen_only()=>r.context("Видеоканал закрыт"),
-        r=send(&client,Kind::Audio,audio),if format.audio=>r.context("Аудиоканал закрыт"),
+        r=send(&client,Kind::Video,video),if !format.listen_only()=>r.context(tr("Video channel closed", "Видеоканал закрыт")),
+        r=send(&client,Kind::Audio,audio),if format.audio=>r.context(tr("Audio channel closed", "Аудиоканал закрыт")),
     }
 }
 async fn receive_audio(client: &quinn::Connection, state: &Shared, id: i64) -> Result<()> {

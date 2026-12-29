@@ -1,4 +1,6 @@
 use crate::net::{Network, Stage};
+use orbit_wire::language::{Language, tr};
+use orbit_wire::trf;
 #[path = "align_panel.rs"]
 mod align_panel;
 #[path = "connection.rs"]
@@ -183,6 +185,9 @@ fn shifted(k: char) -> char {
 }
 impl Room {
     pub fn new(rt: tokio::runtime::Handle, path: Option<PathBuf>) -> Self {
+        if let Some(dir) = path.as_deref().and_then(std::path::Path::parent) {
+            Language::load(dir).activate();
+        }
         let Saved {
             mut settings,
             alignment,
@@ -289,7 +294,7 @@ impl Room {
                 .and_then(|_| std::fs::rename(&temp, path))
                 .is_err()
             {
-                self.err = "Не удалось сохранить параметры".into()
+                self.err = tr("Could not save settings", "Не удалось сохранить параметры").into()
             }
         }
         self.volume_dirty = false;
@@ -425,7 +430,7 @@ impl Room {
             if button(
                 ui,
                 if waiting {
-                    "Запуск…"
+                    tr("Starting…", "Запуск…")
                 } else {
                     "SteamVR"
                 },
@@ -608,21 +613,39 @@ impl Room {
                         title(
                             ui,
                             if message.is_empty() {
-                                "Ожидание стереокадра"
+                                tr("Waiting for a stereo frame", "Ожидание стереокадра")
                             } else {
                                 message.as_str()
                             },
                         );
                         ui.add_space(26.);
-                        caption(ui, "Отложите Touch и раскройте ладони.");
                         caption(
                             ui,
-                            "Указательный — курок, средний — хват, безымянный — A/X или стик.",
+                            tr(
+                                "Put down Touch and open your palms.",
+                                "Отложите Touch и раскройте ладони.",
+                            ),
                         );
-                        caption(ui, "Левый мизинец с большим пальцем — меню SteamVR.");
                         caption(
                             ui,
-                            "Правый мизинец с большим пальцем на 1 с — подстройка рук.",
+                            tr(
+                                "Pinch index for trigger, middle for grip, ring for A/X or stick.",
+                                "Указательный — курок, средний — хват, безымянный — A/X или стик.",
+                            ),
+                        );
+                        caption(
+                            ui,
+                            tr(
+                                "Pinch your left thumb and pinky for the SteamVR menu.",
+                                "Левый мизинец с большим пальцем — меню SteamVR.",
+                            ),
+                        );
+                        caption(
+                            ui,
+                            tr(
+                                "Hold a right thumb and pinky pinch for 1 s to adjust hands.",
+                                "Правый мизинец с большим пальцем на 1 с — подстройка рук.",
+                            ),
                         );
                         if self
                             .manifest
@@ -631,10 +654,19 @@ impl Room {
                         {
                             caption(
                                 ui,
-                                "Удерживайте меню слева 1 с, чтобы вернуться к мониторам.",
+                                tr(
+                                    "Hold the left Menu button for 1 s to return to your monitors.",
+                                    "Удерживайте меню слева 1 с, чтобы вернуться к мониторам.",
+                                ),
                             );
                         } else {
-                            caption(ui, "Для выхода удерживайте меню слева 1 с.");
+                            caption(
+                                ui,
+                                tr(
+                                    "Hold the left Menu button for 1 s to exit.",
+                                    "Для выхода удерживайте меню слева 1 с.",
+                                ),
+                            );
                         }
                     });
                 });
@@ -803,13 +835,34 @@ impl Room {
             None
         }
     }
+    pub fn refresh_language(&self) {
+        if let Some(dir) = self.path.as_deref().and_then(std::path::Path::parent) {
+            Language::load(dir).activate();
+        }
+    }
+
+    fn language_choices(&mut self, ui: &mut Ui) {
+        for (locale, label) in [(Language::English, "EN"), (Language::Russian, "RU")] {
+            let selected = Language::current() == locale;
+            if button(ui, label, selected, 70.) && !selected {
+                if let Some(dir) = self.path.as_deref().and_then(std::path::Path::parent)
+                    && locale.save(dir).is_err()
+                {
+                    self.err = tr("Could not save language", "Не удалось сохранить язык").into();
+                    return;
+                }
+                locale.activate();
+            }
+        }
+    }
+
     fn cast_button(&mut self, ui: &mut Ui) {
         if button(
             ui,
             if self.cast_running {
-                "Фон • вкл"
+                tr("Cast • on", "Фон • вкл")
             } else {
-                "Фон"
+                tr("Cast", "Фон")
             },
             self.cast_running,
             123.,
@@ -835,14 +888,14 @@ impl Room {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 self.xr_button(ui, 96.);
                 if self.manifest.is_some() {
-                    if button(ui, "К экранам", true, 165.) {
+                    if button(ui, tr("Screens", "К экранам"), true, 165.) {
                         self.close_menu();
                     }
                     if self.practicing() {
-                        if button(ui, "К поиску", false, 145.) {
+                        if button(ui, tr("Find PC", "К поиску"), false, 145.) {
                             self.net.discover(None);
                         }
-                        ui.colored_label(ORANGE, "Без ПК");
+                        ui.colored_label(ORANGE, tr("Offline", "Без ПК"));
                         return;
                     }
                     if self.tab != Page::Offer {
@@ -853,19 +906,23 @@ impl Room {
                     caption(
                         ui,
                         if fps > 0 {
-                            format!("Сеть {rtt} мс  •  {fps} к/с")
+                            trf!(
+                                "Network {rtt} ms  •  {fps} fps",
+                                "Сеть {rtt} мс  •  {fps} к/с"
+                            )
                         } else {
-                            "Ожидание кадра".into()
+                            tr("Waiting for a frame", "Ожидание кадра").into()
                         },
                     );
                     if self.casting {
-                        ui.colored_label(ORANGE, "В эфире");
+                        ui.colored_label(ORANGE, tr("Live", "В эфире"));
                     }
                 } else {
-                    if button(ui, "Выйти", false, 125.) {
+                    if button(ui, tr("Exit", "Выйти"), false, 125.) {
                         self.quit = true;
                     }
                     self.cast_button(ui);
+                    self.language_choices(ui);
                 }
             });
         });
@@ -873,15 +930,28 @@ impl Room {
         let phase = self.net.shared.phase.lock().clone();
         match phase {
             Stage::Scanning => {
-                title(ui, "Поиск компьютеров");
-                caption(ui, "Ищу OrbitDesk в локальной сети…");
-                if button(ui, "Тренировка без ПК", true, 310.) {
+                title(ui, tr("Looking for PCs", "Поиск компьютеров"));
+                caption(
+                    ui,
+                    tr(
+                        "Finding OrbitDesk on your local network…",
+                        "Ищу OrbitDesk в локальной сети…",
+                    ),
+                );
+                if button(ui, tr("Practice offline", "Тренировка без ПК"), true, 310.)
+                {
                     self.train();
                 }
             }
             Stage::Dialing(ip) => {
-                title(ui, "Подключение");
-                caption(ui, format!("Проверяю защищённый канал с {ip}"));
+                title(ui, tr("Connecting", "Подключение"));
+                caption(
+                    ui,
+                    trf!(
+                        "Checking the secure connection to {ip}",
+                        "Проверяю защищённый канал с {ip}"
+                    ),
+                );
                 self.cancel(ui);
             }
             Stage::Choose(peers) if !peers.is_empty() && !self.manual_address => {
@@ -902,12 +972,18 @@ impl Room {
                     title(
                         ui,
                         if peers.len() == 1 {
-                            "Компьютер найден"
+                            tr("PC found", "Компьютер найден")
                         } else {
-                            "Выберите компьютер"
+                            tr("Choose a PC", "Выберите компьютер")
                         },
                     );
-                    caption(ui, "ПК и Quest в одной сети. Нажмите на имя компьютера.");
+                    caption(
+                        ui,
+                        tr(
+                            "Connect your PC and Quest to the same network. Select your PC.",
+                            "ПК и Quest в одной сети. Нажмите на имя компьютера.",
+                        ),
+                    );
                     ui.add_space(12.);
                     for peer in peers.iter().take(4) {
                         if button(
@@ -921,10 +997,12 @@ impl Room {
                         }
                     }
                     ui.add_space(10.);
-                    if button(ui, "Адрес ПК вручную", false, 310.) {
+                    if button(ui, tr("Enter PC address", "Адрес ПК вручную"), false, 310.)
+                    {
                         self.manual_address = true;
                     }
-                    if button(ui, "Тренировка без ПК", false, 310.) {
+                    if button(ui, tr("Practice offline", "Тренировка без ПК"), false, 310.)
+                    {
                         self.train();
                     }
                 });
@@ -932,10 +1010,10 @@ impl Room {
             Stage::Choose(peers) => {
                 ui.columns(2,|cols|{
                     let a=&mut cols[0];
-                    title(a,"В вашей сети");
+                    title(a,tr("On your network", "В вашей сети"));
                     if peers.is_empty(){
                         let notice=self.net.shared.notice.lock().clone();
-                        if notice.is_empty(){caption(a,"Откройте OrbitDesk на компьютере. Список обновится автоматически. Для ручного подключения введите адрес ПК справа.");}
+                        if notice.is_empty(){caption(a,tr("Open OrbitDesk on your computer. This list updates automatically. To connect manually, enter the PC address on the right.", "Откройте OrbitDesk на компьютере. Список обновится автоматически. Для ручного подключения введите адрес ПК справа."));}
                         else{a.colored_label(ORANGE,notice);}
                     }
                     let mut pick=None;
@@ -943,29 +1021,29 @@ impl Room {
                         if button(a,&format!("{}   •   {}",p.name,p.ip),false,420.){pick=Some(p.clone())}
                     }
                     a.horizontal(|ui|{
-                        if button(ui,"Обновить",false,160.){self.auto_select=true;self.manual_address=false;self.err.clear();self.net.discover(None);}
-                        if button(ui,"Тренировка без ПК",false,251.){self.train();}
+                        if button(ui,tr("Refresh", "Обновить"),false,160.){self.auto_select=true;self.manual_address=false;self.err.clear();self.net.discover(None);}
+                        if button(ui,tr("Practice offline", "Тренировка без ПК"),false,251.){self.train();}
                     });
                     if let Some(p)=pick{self.manual_address=false;self.net.connect(p);}
-                    caption(a,if self.natural{"Соедините большой и указательный пальцы, чтобы нажать кнопку."}
-                        else{"Выбор в меню — курок или A / X. Одно нажатие вводит один символ."});
-                    let b=&mut cols[1];title(b,"Адрес ПК");
-                    b.label(RichText::new(if self.ip.is_empty(){"Введите IP"}else{&self.ip}).monospace().size(27.).color(TEAL));
-                    for row in [["1","2","3"],["4","5","6"],["7","8","9"],[".","0","Стереть"]]{
+                    caption(a,if self.natural{tr("Pinch your thumb and index finger to press a button.", "Соедините большой и указательный пальцы, чтобы нажать кнопку.")}
+                        else{tr("Press the trigger or A / X to select. Each press enters one character.", "Выбор в меню — курок или A / X. Одно нажатие вводит один символ.")});
+                    let b=&mut cols[1];title(b,tr("PC address", "Адрес ПК"));
+                    b.label(RichText::new(if self.ip.is_empty(){tr("Enter IP", "Введите IP")}else{&self.ip}).monospace().size(27.).color(TEAL));
+                    for row in [["1","2","3"],["4","5","6"],["7","8","9"],[".","0",tr("Delete", "Стереть")]]{
                         b.horizontal(|ui|for k in row{
                             if button(ui,k,false,117.){
                                 self.manual_address=true;self.err.clear();
-                                if k=="Стереть"{self.ip.pop();}else if self.ip.len()<15{self.ip.push_str(k)}
+                                if k==tr("Delete", "Стереть"){self.ip.pop();}else if self.ip.len()<15{self.ip.push_str(k)}
                             }
                         });
                     }
                     b.horizontal(|ui|{
                         if button(ui,"192.168.",false,180.){self.manual_address=true;self.ip="192.168.".into();self.err.clear();}
-                        if button(ui,"Очистить",false,183.){self.ip.clear();self.err.clear();}
+                        if button(ui,tr("Clear", "Очистить"),false,183.){self.ip.clear();self.err.clear();}
                     });
-                    if button(b,"Найти по адресу",true,375.){
+                    if button(b,tr("Find by address", "Найти по адресу"),true,375.){
                         if let Ok(ip)=self.ip.parse::<std::net::Ipv4Addr>() && (ip.is_private()||ip.is_link_local()){self.manual_address=false;self.net.discover(Some(ip));self.err.clear();}
-                        else{self.err="Проверьте четыре числа в IP-адресе".into();}
+                        else{self.err=tr("Check all four parts of the IP address", "Проверьте четыре числа в IP-адресе").into();}
                     }
                 });
             }
@@ -974,28 +1052,40 @@ impl Room {
                 ui.vertical_centered(|ui| {
                     ui.add_space(if quick { 65. } else { 28. });
                     if quick {
-                        title(ui, "ПК найден");
+                        title(ui, tr("PC found", "ПК найден"));
                         if let Some(ip) = self.net.last_peer {
                             caption(ui, format!("OrbitDesk   •   {ip}"));
                         }
                         ui.add_space(14.);
                     } else {
-                        title(ui, "Сверьте код с OrbitDesk на ПК");
+                        title(
+                            ui,
+                            tr(
+                                "Check the code in OrbitDesk on PC",
+                                "Сверьте код с OrbitDesk на ПК",
+                            ),
+                        );
                         ui.label(RichText::new(code).monospace().size(76.).color(TEAL));
                     }
                     if self.net.shared.handoff.load(Ordering::Acquire) {
                         caption(
                             ui,
                             if quick {
-                                "Выберите режим. Подтвердите показ в окне OrbitDesk на ПК."
+                                tr(
+                                    "Choose a mode. Approve sharing in OrbitDesk on your PC.",
+                                    "Выберите режим. Подтвердите показ в окне OrbitDesk на ПК.",
+                                )
                             } else {
-                                "Если код совпал, выберите режим."
+                                tr(
+                                    "If the codes match, choose a mode.",
+                                    "Если код совпал, выберите режим.",
+                                )
                             },
                         );
                         ui.add_space(12.);
                         ui.horizontal(|ui| {
                             ui.add_space(146.);
-                            if button(ui, "Рабочий стол", true, 302.) {
+                            if button(ui, tr("Desktop", "Рабочий стол"), true, 302.) {
                                 self.net.send(Client::Confirm);
                             }
                             if button(ui, "SteamVR", false, 302.) {
@@ -1003,27 +1093,51 @@ impl Room {
                             }
                         });
                         ui.add_space(10.);
-                        caption(ui, "ПК получит движения шлема, контроллеров и пальцев.");
-                        caption(ui, "Назад — меню или большой палец с мизинцем слева, 1 с.");
+                        caption(
+                            ui,
+                            tr(
+                                "Your PC will receive headset, controller and finger movements.",
+                                "ПК получит движения шлема, контроллеров и пальцев.",
+                            ),
+                        );
+                        caption(
+                            ui,
+                            tr(
+                                "Go back by holding left Menu or a left pinky pinch for 1 s.",
+                                "Назад — меню или большой палец с мизинцем слева, 1 с.",
+                            ),
+                        );
                     } else {
                         if self.net.shared.pcvr.load(Ordering::Acquire) {
-                            caption(ui, "SteamVR  •  ПК получит позы шлема, Touch и рук.");
+                            caption(
+                                ui,
+                                tr(
+                                    "SteamVR  •  Your PC receives headset, Touch and hand poses.",
+                                    "SteamVR  •  ПК получит позы шлема, Touch и рук.",
+                                ),
+                            );
                         } else {
                             caption(
                                 ui,
                                 if quick {
-                                    "Разрешите показ на компьютере."
+                                    tr(
+                                        "Allow sharing on your computer.",
+                                        "Разрешите показ на компьютере.",
+                                    )
                                 } else {
-                                    "Цифры должны совпадать на обоих устройствах."
+                                    tr(
+                                        "The numbers must match on both devices.",
+                                        "Цифры должны совпадать на обоих устройствах.",
+                                    )
                                 },
                             );
                         }
                         if button(
                             ui,
                             if quick {
-                                "Подключиться"
+                                tr("Connect", "Подключиться")
                             } else {
-                                "Цифры совпадают"
+                                tr("Codes match", "Цифры совпадают")
                             },
                             true,
                             310.,
@@ -1035,28 +1149,53 @@ impl Room {
                 });
             }
             Stage::Waiting => {
-                title(ui, "Ожидание подтверждения на ПК");
-                caption(ui, "Разрешите показ в окне OrbitDesk.");
+                title(
+                    ui,
+                    tr("Waiting for PC approval", "Ожидание подтверждения на ПК"),
+                );
+                caption(
+                    ui,
+                    tr(
+                        "Allow sharing in the OrbitDesk window.",
+                        "Разрешите показ в окне OrbitDesk.",
+                    ),
+                );
                 self.cancel(ui);
             }
             Stage::Error(error) => {
-                title(ui, "Сеанс завершён");
+                title(ui, tr("Session ended", "Сеанс завершён"));
                 ui.add(egui::Label::new(RichText::new(error).color(ORANGE)).truncate());
                 caption(
                     ui,
-                    "Если ПК ждёт шлем, нажмите «Повторить подключение». Если появится код, сверьте его.",
+                    tr(
+                        "If the PC is waiting, select “Reconnect”. Compare the codes if shown.",
+                        "Если ПК ждёт шлем, нажмите «Повторить подключение». Если появится код, сверьте его.",
+                    ),
                 );
                 if let Some(ip) = self.net.last_peer {
-                    if button(ui, "Повторить подключение", true, 342.) {
+                    if button(ui, tr("Reconnect", "Повторить подключение"), true, 342.)
+                    {
                         self.net.retry();
                     }
-                    caption(ui, format!("Последний адрес в этом запуске    •    {ip}"));
+                    caption(
+                        ui,
+                        trf!(
+                            "Last address this session    •    {ip}",
+                            "Последний адрес в этом запуске    •    {ip}"
+                        ),
+                    );
                 }
                 ui.horizontal(|ui| {
-                    if button(ui, "Вернуться к поиску", false, 260.) {
+                    if button(
+                        ui,
+                        tr("Back to discovery", "Вернуться к поиску"),
+                        false,
+                        260.,
+                    ) {
                         self.net.discover(None);
                     }
-                    if button(ui, "Тренировка без ПК", false, 260.) {
+                    if button(ui, tr("Practice offline", "Тренировка без ПК"), false, 260.)
+                    {
                         self.train();
                     }
                 });
@@ -1064,12 +1203,12 @@ impl Room {
             Stage::Live(session) => {
                 ui.horizontal(|ui| {
                     for (page, name, w) in [
-                        (Page::Screens, "Экраны", 128.),
-                        (Page::Move, "Положение", 165.),
-                        (Page::Spaces, "Столы", 102.),
-                        (Page::Keyboard, "Клавиатура", 168.),
-                        (Page::Network, "Связь", 112.),
-                        (Page::Preferences, "Параметры", 158.),
+                        (Page::Screens, tr("Screens", "Экраны"), 128.),
+                        (Page::Move, tr("Position", "Положение"), 165.),
+                        (Page::Spaces, tr("Spaces", "Столы"), 102.),
+                        (Page::Keyboard, tr("Keyboard", "Клавиатура"), 168.),
+                        (Page::Network, tr("Network", "Связь"), 112.),
+                        (Page::Preferences, tr("Settings", "Параметры"), 158.),
                     ] {
                         if button(ui, name, self.tab == page, w) {
                             self.tab = page;
@@ -1080,20 +1219,20 @@ impl Room {
                     Page::Offer => {
                         ui.vertical_centered(|ui| {
                             ui.add_space(36.);
-                            title(ui, "Открыть SteamVR?");
+                            title(ui, tr("Open SteamVR?", "Открыть SteamVR?"));
                             caption(
                                 ui,
-                                "ПК запросил переход. Показ мониторов в шлеме будет приостановлен.",
+                                tr("Your PC requested a switch. Desktop streaming will pause.", "ПК запросил переход. Показ мониторов в шлеме будет приостановлен."),
                             );
-                            caption(ui, "ПК получит движения шлема, контроллеров и пальцев.");
+                            caption(ui, tr("Your PC will receive headset, controller and finger movements.", "ПК получит движения шлема, контроллеров и пальцев."));
                             ui.add_space(14.);
                             self.steam_button(ui, 360.);
-                            if button(ui, "Остаться на рабочем столе", false, 360.)
+                            if button(ui, tr("Stay on desktop", "Остаться на рабочем столе"), false, 360.)
                             {
                                 self.close_menu();
                             }
                             ui.add_space(8.);
-                            caption(ui, "Назад — меню или большой палец с мизинцем слева, 1 с.");
+                            caption(ui, tr("Go back by holding left Menu or a left pinky pinch for 1 s.", "Назад — меню или большой палец с мизинцем слева, 1 с."));
                         });
                     }
                     Page::Screens => self.layout(ui, &session, head),
@@ -1116,7 +1255,7 @@ impl Room {
         }
     }
     fn cancel(&mut self, ui: &mut Ui) {
-        if button(ui, "Отменить", false, 185.) {
+        if button(ui, tr("Cancel", "Отменить"), false, 185.) {
             self.auto_select = false;
             self.net.discover(None);
         }
@@ -1124,10 +1263,19 @@ impl Room {
     fn choose_panel(&mut self, ui: &mut Ui, session: &Session) {
         ui.horizontal(|ui| {
             for (i, p) in session.panels.iter().enumerate() {
-                let name = if self.desks.hidden(i) {
-                    format!("Вернуть • {}", p.label.chars().take(10).collect::<String>())
+                let caption = if self.practicing() {
+                    crate::board::Practice::names()[i].into()
                 } else {
-                    p.label.chars().take(16).collect::<String>()
+                    p.display_label()
+                };
+                let name = if self.desks.hidden(i) {
+                    trf!(
+                        "Restore • {}",
+                        "Вернуть • {}",
+                        caption.chars().take(10).collect::<String>()
+                    )
+                } else {
+                    caption.chars().take(16).collect::<String>()
                 };
                 if button(ui, &format!("{}   {name}", i + 1), self.focus == i, 292.) {
                     self.panel_focus(i);
@@ -1139,9 +1287,9 @@ impl Room {
         self.choose_panel(ui, session);
         ui.horizontal(|ui| {
             for (l, name) in [
-                (Layout::Arc, "Дуга"),
-                (Layout::Studio, "Студия"),
-                (Layout::Focus, "Один экран"),
+                (Layout::Arc, tr("Arc", "Дуга")),
+                (Layout::Studio, tr("Studio", "Студия")),
+                (Layout::Focus, tr("Single screen", "Один экран")),
             ] {
                 if button(ui, name, self.settings.layout == l, 143.) && self.settings.layout != l {
                     self.checkpoint();
@@ -1153,32 +1301,66 @@ impl Room {
                 }
             }
             ui.add_enabled_ui(self.screens.iter().flatten().count() > 1, |ui| {
-                if button(ui, "Скрыть", false, 134.) {
+                if button(ui, tr("Hide", "Скрыть"), false, 134.) {
                     self.hide_selected();
                 }
             });
-            if button(ui, "Вернуть перед собой", false, 272.) {
+            if button(ui, tr("Bring to front", "Вернуть перед собой"), false, 272.)
+            {
                 self.recenter(head);
             }
         });
         ui.add_space(6.);
         let shortcuts = if self.natural {
             [
-                ("Указательный", "Щелчок и перетаскивание"),
-                ("Средний", "Правая кнопка мыши"),
-                ("Щипок второй рукой", "Вверх и вниз для прокрутки"),
-                ("Безымянный", "Перемещение экрана"),
-                ("Захват + вторая рука", "Ширина и расстояние"),
-                ("Зажмите мизинец", "Показать или скрыть меню"),
+                (
+                    tr("Index", "Указательный"),
+                    tr("Click and drag", "Щелчок и перетаскивание"),
+                ),
+                (
+                    tr("Middle", "Средний"),
+                    tr("Right mouse button", "Правая кнопка мыши"),
+                ),
+                (
+                    tr("Other hand pinch", "Щипок второй рукой"),
+                    tr("Move up or down to scroll", "Вверх и вниз для прокрутки"),
+                ),
+                (
+                    tr("Ring finger", "Безымянный"),
+                    tr("Move a screen", "Перемещение экрана"),
+                ),
+                (
+                    tr("Grip + other hand", "Захват + вторая рука"),
+                    tr("Width and distance", "Ширина и расстояние"),
+                ),
+                (
+                    tr("Hold pinky pinch", "Зажмите мизинец"),
+                    tr("Show or hide the menu", "Показать или скрыть меню"),
+                ),
             ]
         } else {
             [
-                ("Курок", "Щелчок и перетаскивание"),
-                ("A  /  X", "Правая кнопка мыши"),
-                ("Стик", "Вверх и вниз для прокрутки"),
-                ("Стик в стороны", "Переключение экранов"),
-                ("Захват + стик", "Ширина и расстояние"),
-                ("B  /  Y", "Показать или скрыть меню"),
+                (
+                    tr("Trigger", "Курок"),
+                    tr("Click and drag", "Щелчок и перетаскивание"),
+                ),
+                ("A  /  X", tr("Right mouse button", "Правая кнопка мыши")),
+                (
+                    tr("Stick", "Стик"),
+                    tr("Move up or down to scroll", "Вверх и вниз для прокрутки"),
+                ),
+                (
+                    tr("Stick sideways", "Стик в стороны"),
+                    tr("Switch screens", "Переключение экранов"),
+                ),
+                (
+                    tr("Grip + stick", "Захват + стик"),
+                    tr("Width and distance", "Ширина и расстояние"),
+                ),
+                (
+                    "B  /  Y",
+                    tr("Show or hide the menu", "Показать или скрыть меню"),
+                ),
             ]
         };
         for row in shortcuts.chunks(3) {
@@ -1200,14 +1382,18 @@ impl Room {
         if self.practicing() {
             caption(
                 ui,
-                "Тренировка без ПК. Тяните за полоску под экраном или за любой из четырёх углов.",
+                tr(
+                    "Offline practice. Drag the handle below a screen or pull any corner.",
+                    "Тренировка без ПК. Тяните за полоску под экраном или за любой из четырёх углов.",
+                ),
             );
             return;
         }
         let p = &session.panels[self.focus];
         caption(
             ui,
-            format!(
+            trf!(
+                "Space {}   •   {} × {}   •   up to {} fps   •   H.264",
                 "Стол {}   •   {} × {}   •   до {} к/с   •   H.264",
                 self.desks.index() + 1,
                 p.width,
@@ -1218,17 +1404,30 @@ impl Room {
         if !self.net.shared.input.load(Ordering::Relaxed) {
             ui.colored_label(
                 ORANGE,
-                "Просмотр без ввода. Разрешение выдаётся на компьютере.",
+                tr(
+                    "View only. Allow input on your PC.",
+                    "Просмотр без ввода. Разрешение выдаётся на компьютере.",
+                ),
             );
         }
     }
     fn desktops(&mut self, ui: &mut Ui, session: &Session, head: Pose) {
         caption(
             ui,
-            "Столы OrbitDesk   •   отдельные положения, размер и выбор главного экрана",
+            tr(
+                "OrbitDesk spaces   •   independent positions, sizes and main screen",
+                "Столы OrbitDesk   •   отдельные положения, размер и выбор главного экрана",
+            ),
         );
         ui.horizontal(|ui| {
-            for (i, name) in ["Стол 1", "Стол 2", "Стол 3"].into_iter().enumerate() {
+            for (i, name) in [
+                tr("Space 1", "Стол 1"),
+                tr("Space 2", "Стол 2"),
+                tr("Space 3", "Стол 3"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
                 if button(ui, name, self.desks.index() == i, 170.) && self.desks.index() != i {
                     self.save();
                     self.focus = self
@@ -1238,27 +1437,42 @@ impl Room {
                     self.save();
                 }
             }
-            if button(ui, "Сбросить позиции", false, 255.) {
+            if button(ui, tr("Reset positions", "Сбросить позиции"), false, 255.) {
                 self.reset_positions(head);
             }
         });
         caption(
             ui,
-            "Изменения запоминаются в шлеме. Порядок окон задаётся на ПК.",
+            tr(
+                "Layouts are saved on Quest. Change window order on your PC.",
+                "Изменения запоминаются в шлеме. Порядок окон задаётся на ПК.",
+            ),
         );
         if self.practicing() {
-            caption(ui, "Рабочая раскладка вернётся после выхода из тренировки.");
+            caption(
+                ui,
+                tr(
+                    "Your layout returns when you leave practice.",
+                    "Рабочая раскладка вернётся после выхода из тренировки.",
+                ),
+            );
         } else if !session.desktops {
-            caption(ui, "Для управления столами Windows добавьте монитор на ПК.");
+            caption(
+                ui,
+                tr(
+                    "Add a monitor on your PC to use Windows desktops.",
+                    "Для управления столами Windows добавьте монитор на ПК.",
+                ),
+            );
         } else if self.net.shared.input.load(Ordering::Relaxed) {
-            caption(ui, "Рабочие столы Windows");
+            caption(ui, tr("Windows virtual desktops", "Рабочие столы Windows"));
 
             ui.horizontal(|ui| {
                 for (cmd, name) in [
-                    (Desktop::Previous, "Влево"),
-                    (Desktop::Next, "Вправо"),
-                    (Desktop::Create, "Создать"),
-                    (Desktop::Overview, "Обзор"),
+                    (Desktop::Previous, tr("Left", "Влево")),
+                    (Desktop::Next, tr("Right", "Вправо")),
+                    (Desktop::Create, tr("New", "Создать")),
+                    (Desktop::Overview, tr("Task view", "Обзор")),
                 ] {
                     if button(ui, name, false, 176.) {
                         self.dispatch(Input::Desktop(cmd));
@@ -1268,13 +1482,22 @@ impl Room {
         } else {
             caption(
                 ui,
-                "Управление рабочими столами Windows требует разрешения на ввод.",
+                tr(
+                    "Allow input to control Windows virtual desktops.",
+                    "Управление рабочими столами Windows требует разрешения на ввод.",
+                ),
             );
         }
     }
     fn keys(&mut self, ui: &mut Ui) {
         if !self.net.shared.input.load(Ordering::Relaxed) {
-            caption(ui, "Разрешите управление в окне OrbitDesk на компьютере.");
+            caption(
+                ui,
+                tr(
+                    "Allow remote control in OrbitDesk on your PC.",
+                    "Разрешите управление в окне OrbitDesk на компьютере.",
+                ),
+            );
             return;
         }
         ui.spacing_mut().item_spacing.y = 9.;
@@ -1309,7 +1532,12 @@ impl Room {
             });
         }
         ui.horizontal(|ui| {
-            if button(ui, if self.ru { "РУС" } else { "ENG" }, false, 80.) {
+            if button(
+                ui,
+                if self.ru { tr("RUS", "РУС") } else { "ENG" },
+                false,
+                80.,
+            ) {
                 self.ru = !self.ru;
             }
             if button(ui, "Shift", self.shift, 86.) {
@@ -1318,9 +1546,9 @@ impl Room {
             for (k, name, w) in [
                 (Key::Escape, "Esc", 74.),
                 (Key::Tab, "Tab", 74.),
-                (Key::Space, "Пробел", 190.),
-                (Key::Backspace, "Стереть", 123.),
-                (Key::Enter, "Ввод", 105.),
+                (Key::Space, tr("Space", "Пробел"), 190.),
+                (Key::Backspace, tr("Delete", "Стереть"), 123.),
+                (Key::Enter, tr("Enter", "Ввод"), 105.),
             ] {
                 if button(ui, name, false, w) {
                     self.dispatch(Input::Key(k))
@@ -1329,22 +1557,22 @@ impl Room {
         });
         ui.horizontal(|ui| {
             for (key, name) in [
-                (Key::Left, "Влево"),
-                (Key::Up, "Вверх"),
-                (Key::Down, "Вниз"),
-                (Key::Right, "Вправо"),
+                (Key::Left, tr("Left", "Влево")),
+                (Key::Up, tr("Up", "Вверх")),
+                (Key::Down, tr("Down", "Вниз")),
+                (Key::Right, tr("Right", "Вправо")),
                 (Key::Delete, "Del"),
             ] {
                 if button(ui, name, false, 124.) {
                     self.dispatch(Input::Key(key))
                 }
             }
-            caption(ui, "Shift один раз");
+            caption(ui, tr("Shift once", "Shift один раз"));
         });
         if self.net.shared.panels_v2.load(Ordering::Relaxed) && !self.practicing() {
             use orbit_wire::EditKey::*;
             ui.horizontal(|ui| {
-                caption(ui, "На ПК");
+                caption(ui, tr("To PC", "На ПК"));
                 for (key, name) in [
                     (SelectAll, "Ctrl+A"),
                     (Copy, "Ctrl+C"),
@@ -1361,9 +1589,9 @@ impl Room {
         }
         if let Some(crate::board::Card::Typing { text, done }) = self.card(2) {
             let label = if done {
-                "Ввод принят"
+                tr("Input received", "Ввод принят")
             } else {
-                "Тренировка"
+                tr("Practice", "Тренировка")
             };
             ui.add(
                 egui::Label::new(RichText::new(format!("{label}    •    {text}")).color(TEAL))
@@ -1374,14 +1602,26 @@ impl Room {
     fn preferences(&mut self, ui: &mut Ui, s: &Session, head: Pose) {
         let before = self.settings.clone();
         let mut relayout = false;
+        ui.horizontal(|ui| {
+            relayout |= ui
+                .add(
+                    egui::Slider::new(&mut self.settings.distance, 1.15..=4.5)
+                        .text(tr("Distance, m", "Расстояние, м")),
+                )
+                .changed();
+            self.language_choices(ui);
+        });
         relayout |= ui
-            .add(egui::Slider::new(&mut self.settings.distance, 1.15..=4.5).text("Расстояние, м"))
+            .add(
+                egui::Slider::new(&mut self.settings.scale, 0.45..=1.8)
+                    .text(tr("Scale", "Масштаб")),
+            )
             .changed();
         relayout |= ui
-            .add(egui::Slider::new(&mut self.settings.scale, 0.45..=1.8).text("Масштаб"))
-            .changed();
-        relayout |= ui
-            .add(egui::Slider::new(&mut self.settings.height, -0.75..=0.75).text("Высота, м"))
+            .add(
+                egui::Slider::new(&mut self.settings.height, -0.75..=0.75)
+                    .text(tr("Height, m", "Высота, м")),
+            )
             .changed();
         if !self.ui_down {
             self.tools.adjusting = false;
@@ -1397,13 +1637,24 @@ impl Room {
             self.volume_dirty = true
         }
         self.volume_dirty |= ui
-            .add(egui::Slider::new(&mut self.settings.volume, 0.0..=1.).text("Громкость"))
+            .add(
+                egui::Slider::new(&mut self.settings.volume, 0.0..=1.)
+                    .text(tr("Volume", "Громкость")),
+            )
             .changed();
         self.volume_dirty |= ui
-            .add(egui::Slider::new(&mut self.settings.dim, 0.0..=1.).text("Затемнение комнаты"))
+            .add(
+                egui::Slider::new(&mut self.settings.dim, 0.0..=1.)
+                    .text(tr("Room dimming", "Затемнение комнаты")),
+            )
             .changed();
         ui.horizontal(|ui| {
-            if button(ui, "Контуры пальцев", self.settings.vr_fingers, 257.) {
+            if button(
+                ui,
+                tr("Finger outlines", "Контуры пальцев"),
+                self.settings.vr_fingers,
+                257.,
+            ) {
                 self.settings.vr_fingers = !self.settings.vr_fingers;
                 self.volume_dirty = true;
             }
@@ -1416,13 +1667,24 @@ impl Room {
                 caption(
                     ui,
                     if self.settings.vr_fingers {
-                        "Контуры видны только в шлеме"
+                        tr(
+                            "Outlines only show on Quest",
+                            "Контуры видны только в шлеме",
+                        )
                     } else {
-                        "Суставы передаются в SteamVR"
+                        tr(
+                            "SteamVR receives joint data",
+                            "Суставы передаются в SteamVR",
+                        )
                     },
                 );
             }
-            if button(ui, "Только руки", self.settings.vr_hands_only, 217.) {
+            if button(
+                ui,
+                tr("Hands only", "Только руки"),
+                self.settings.vr_hands_only,
+                217.,
+            ) {
                 self.settings.vr_hands_only = !self.settings.vr_hands_only;
                 self.volume_dirty = true;
             }
@@ -1432,9 +1694,9 @@ impl Room {
             if button(
                 ui,
                 if self.settings.left_handed {
-                    "Левая рука"
+                    tr("Left hand", "Левая рука")
                 } else {
-                    "Правая рука"
+                    tr("Right hand", "Правая рука")
                 },
                 false,
                 180.,
@@ -1448,9 +1710,9 @@ impl Room {
                 && button(
                     ui,
                     if self.casting {
-                        "Остановить трансляцию"
+                        tr("Stop mirroring", "Остановить трансляцию")
                     } else {
-                        "Показать на ПК"
+                        tr("Show on PC", "Показать на ПК")
                     },
                     self.casting,
                     280.,
@@ -1459,7 +1721,7 @@ impl Room {
                 self.casting = !self.casting;
                 self.net.send(Client::Mirror(self.casting));
             }
-            if button(ui, "Сброс вида", false, 175.) {
+            if button(ui, tr("Recenter", "Сброс вида"), false, 175.) {
                 self.checkpoint();
                 self.settings = Settings::default();
                 self.desks.save_view(&self.settings, self.focus);
@@ -1470,9 +1732,9 @@ impl Room {
             if button(
                 ui,
                 if self.practicing() {
-                    "К поиску"
+                    tr("Find PC", "К поиску")
                 } else {
-                    "Отключить"
+                    tr("Disconnect", "Отключить")
                 },
                 false,
                 175.,

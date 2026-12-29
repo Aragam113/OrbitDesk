@@ -1,5 +1,7 @@
 //! Windows coordinates are physical desktop pixels for every call in this module.
 use anyhow::{Result, bail, ensure};
+use orbit_wire::Monitor;
+use orbit_wire::language::tr;
 use orbit_wire::{Button, Desktop, Input, Interruption, Key, Point, Sequence};
 #[path = "viewport.rs"]
 mod viewport;
@@ -71,6 +73,19 @@ pub struct Source {
     pub kind: Kind,
 }
 impl Source {
+    pub fn localize_monitor(&mut self) {
+        if let Some(monitor) = self.monitor() {
+            self.label = monitor.caption().into_owned();
+        }
+    }
+    pub fn monitor(&self) -> Option<Monitor> {
+        if let Kind::Monitor { primary, .. } = self.kind {
+            Some(monitor_info(primary, self.area))
+        } else {
+            None
+        }
+    }
+
     pub fn is_monitor(&self) -> bool {
         matches!(self.kind, Kind::Monitor { .. })
     }
@@ -177,16 +192,20 @@ fn window(h: HWND) -> Option<(Area, u32)> {
         a.valid().then_some((a, pid))
     }
 }
+fn monitor_info(primary: bool, area: Area) -> Monitor {
+    if primary {
+        Monitor::Primary
+    } else {
+        Monitor::At(area.left, area.top)
+    }
+}
+
 pub fn sources() -> Vec<Source> {
     // Enum callbacks are synchronous and only access this call's Vec.
     unsafe extern "system" fn display(h: HMONITOR, _: HDC, _: *mut RECT, arg: LPARAM) -> i32 {
         if let Some((area, primary)) = monitor(h) {
             let rows = unsafe { &mut *(arg as *mut Vec<Source>) };
-            let label = if primary {
-                "Основной монитор".to_string()
-            } else {
-                format!("Монитор • {}, {}", area.left, area.top)
-            };
+            let label = monitor_info(primary, area).caption().into_owned();
             rows.push(Source {
                 label,
                 area,
@@ -533,10 +552,16 @@ impl Grabber {
             Kind::Monitor { .. } => null_mut(),
             Kind::Window { hwnd, .. } => hwnd as HWND,
         };
-        ensure!(source.current().is_some(), "Источник изменился");
+        ensure!(
+            source.current().is_some(),
+            tr("Source changed", "Источник изменился")
+        );
         unsafe {
             let dc = GetDC(owner);
-            ensure!(!dc.is_null(), "нет доступа к экрану");
+            ensure!(
+                !dc.is_null(),
+                tr("no screen access", "нет доступа к экрану")
+            );
             let mem = CreateCompatibleDC(dc);
             if mem.is_null() {
                 ReleaseDC(owner, dc);
@@ -583,12 +608,15 @@ impl Grabber {
             if result.fit.padded() {
                 ensure!(
                     PatBlt(mem, 0, 0, w, h, BLACKNESS) != 0,
-                    "Не удалось заполнить поля"
+                    tr("Could not fill margins", "Не удалось заполнить поля")
                 );
                 let f = result.fit;
                 ensure!(
                     IntersectClipRect(mem, f.x, f.y, f.x + f.w, f.y + f.h) != 0,
-                    "Не удалось задать границы кадра"
+                    tr(
+                        "Could not set frame bounds",
+                        "Не удалось задать границы кадра"
+                    )
                 );
             }
             Ok(result)
@@ -596,7 +624,10 @@ impl Grabber {
     }
     pub fn frame(&mut self, cursor: bool) -> Result<&[u8]> {
         let Some(r) = self.source.current() else {
-            bail!("Источник закрыт, свёрнут или изменил размер")
+            bail!(tr(
+                "Source closed, minimized or resized",
+                "Источник закрыт, свёрнут или изменил размер"
+            ))
         };
         let (x, y, op) = if self.owner.is_null() {
             (r.left, r.top, SRCCOPY | CAPTUREBLT)
@@ -609,7 +640,10 @@ impl Grabber {
                     self.mem, self.fit.x, self.fit.y, self.fit.w, self.fit.h, self.dc, x, y,
                     r.width, r.height, op
                 ) != 0,
-                "Не удалось получить изображение"
+                tr(
+                    "Could not capture the image",
+                    "Не удалось получить изображение"
+                )
             );
             if cursor {
                 let mut c = CURSORINFO {
@@ -647,7 +681,10 @@ impl Grabber {
             // before encoding if it no longer describes the approved source.
             ensure!(
                 self.source.current().is_some(),
-                "Источник изменился во время захвата"
+                tr(
+                    "Source changed during capture",
+                    "Источник изменился во время захвата"
+                )
             );
             Ok(std::slice::from_raw_parts(
                 self.ptr,

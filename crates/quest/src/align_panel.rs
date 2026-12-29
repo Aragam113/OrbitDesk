@@ -3,6 +3,7 @@
 use super::*;
 use crate::alignment::{Alignment, Mode};
 use glam::Quat;
+use orbit_wire::language::tr;
 
 impl Room {
     pub(super) fn cancel_alignment(&mut self) {
@@ -121,9 +122,15 @@ fn progress(ui: &mut Ui, a: &mut Alignment) {
                     if matches!(a.mode, Mode::Settle | Mode::Centre) {
                         ui.label(
                             RichText::new(if a.mode == Mode::Centre {
-                                "Раскройте кисти в удобной позе и замрите"
+                                tr(
+                                    "Open your hands comfortably and hold still",
+                                    "Раскройте кисти в удобной позе и замрите",
+                                )
                             } else {
-                                "1 / 2   Раскройте ладони и замрите"
+                                tr(
+                                    "1 / 2   Open both palms and hold still",
+                                    "1 / 2   Раскройте ладони и замрите",
+                                )
                             })
                             .size(23.)
                             .color(TEAL),
@@ -140,9 +147,15 @@ fn progress(ui: &mut Ui, a: &mut Alignment) {
                     } else {
                         ui.label(
                             RichText::new(if a.turn_page {
-                                "2 / 2   Повторите наклон кистей в игре"
+                                tr(
+                                    "2 / 2   Match your wrist angle in the game",
+                                    "2 / 2   Повторите наклон кистей в игре",
+                                )
                             } else {
-                                "2 / 2   Совместите контуры с руками в игре"
+                                tr(
+                                    "2 / 2   Align the outlines with the in-game hands",
+                                    "2 / 2   Совместите контуры с руками в игре",
+                                )
                             })
                             .size(22.)
                             .color(TEAL),
@@ -150,9 +163,12 @@ fn progress(ui: &mut Ui, a: &mut Alignment) {
                         caption(
                             ui,
                             if a.ready {
-                                "Наведите точку на «Совпало» и сделайте щипок"
+                                tr(
+                                    "Aim at “Aligned” and pinch to confirm",
+                                    "Наведите точку на «Совпало» и сделайте щипок",
+                                )
                             } else {
-                                "Подержите ладони неподвижно"
+                                tr("Hold your palms still", "Подержите ладони неподвижно")
                             },
                         );
                     }
@@ -160,14 +176,14 @@ fn progress(ui: &mut Ui, a: &mut Alignment) {
             );
             if a.mode == Mode::Match {
                 ui.add_enabled_ui(a.ready, |ui| {
-                    if button(ui, "Совпало", a.ready, 178.) {
+                    if button(ui, tr("Aligned", "Совпало"), a.ready, 178.) {
                         a.accept();
                     }
                 });
             } else {
                 ui.add_space(188.);
             }
-            if button(ui, "Отмена", false, 164.) {
+            if button(ui, tr("Cancel", "Отмена"), false, 164.) {
                 a.finish_step("");
             }
         },
@@ -179,21 +195,24 @@ fn turns(ui: &mut Ui, a: &mut Alignment) {
     let target = a.target;
     let selected = |side: usize| target.includes(side);
     ui.horizontal(|ui| {
-        caption(ui, "Оси игры");
+        caption(ui, tr("Game axes", "Оси игры"));
         ui.add_space(9.);
-        for (flag, text) in [(false, "Как Touch"), (true, "Ладонь")] {
+        for (flag, text) in [
+            (false, tr("Touch axes", "Как Touch")),
+            (true, tr("Palm", "Ладонь")),
+        ] {
             let enabled = (0..2).all(|i| !selected(i) || t[i].palm_axes == flag);
             if button(ui, text, enabled, 189.) {
                 a.select_axes(flag);
             }
         }
         ui.add_space(81.);
-        if button(ui, "Задать ноль", false, 278.) {
+        if button(ui, tr("Set neutral", "Задать ноль"), false, 278.) {
             a.tune(None);
         }
     });
     ui.separator();
-    caption(ui, "Усиление поворота");
+    caption(ui, tr("Rotation gain", "Усиление поворота"));
     ui.horizontal(|ui| {
         for (i, name) in ["1:1", "1,25×", "1,5×", "2×", "3×", "4×"]
             .iter()
@@ -206,15 +225,24 @@ fn turns(ui: &mut Ui, a: &mut Alignment) {
         }
     });
     ui.add_space(5.);
-    caption(ui, "Поворот от нуля      На Quest  /  в SteamVR");
+    caption(
+        ui,
+        tr(
+            "Rotation from neutral      Quest  /  SteamVR",
+            "Поворот от нуля      На Quest  /  в SteamVR",
+        ),
+    );
     ui.columns(2, |cols| {
-        for (i, name) in ["Левая", "Правая"].iter().enumerate() {
+        for (i, name) in [tr("Left", "Левая"), tr("Right", "Правая")]
+            .iter()
+            .enumerate()
+        {
             let value = if !t[i].centred() {
-                "ноль не задан".to_owned()
+                tr("neutral not set", "ноль не задан").to_owned()
             } else if let Some([from, to]) = a.angles[i] {
                 format!("{from:.0}°  /  {to:.0}°")
             } else {
-                "рука вне кадра".to_owned()
+                tr("hand out of view", "рука вне кадра").to_owned()
             };
             cols[i].horizontal(|ui| {
                 ui.add_sized(
@@ -233,18 +261,18 @@ fn editor(ui: &mut Ui, a: &mut Alignment) -> Option<bool> {
         title(
             ui,
             if a.turn_page {
-                "Поворот кистей"
+                tr("Wrist rotation", "Поворот кистей")
             } else {
-                "Положение рук"
+                tr("Hand position", "Положение рук")
             },
         );
         ui.add_space(35.);
         if button(
             ui,
             if a.turn_page {
-                "Положение"
+                tr("Position", "Положение")
             } else {
-                "Поворот"
+                tr("Rotation", "Поворот")
             },
             false,
             201.,
@@ -253,7 +281,7 @@ fn editor(ui: &mut Ui, a: &mut Alignment) -> Option<bool> {
             a.message = "";
         }
         ui.add_space(22.);
-        caption(ui, "Профиль");
+        caption(ui, tr("Profile", "Профиль"));
         for (i, key) in ["1", "2", "3"].iter().enumerate() {
             if button(ui, key, a.draft.slot == i, 82.) {
                 a.choose(i);
@@ -262,10 +290,20 @@ fn editor(ui: &mut Ui, a: &mut Alignment) -> Option<bool> {
     });
     caption(
         ui,
-        "Наведите точку поворотом головы. Для выбора соедините большой и указательный пальцы.",
+        tr(
+            "Aim the dot with your head. Pinch your thumb and index finger to select.",
+            "Наведите точку поворотом головы. Для выбора соедините большой и указательный пальцы.",
+        ),
     );
     ui.horizontal(|ui| {
-        for (i, name) in ["Обе", "Левая", "Правая"].iter().enumerate() {
+        for (i, name) in [
+            tr("Both", "Обе"),
+            tr("Left", "Левая"),
+            tr("Right", "Правая"),
+        ]
+        .iter()
+        .enumerate()
+        {
             if button(ui, name, a.target.scope == i, 127.) {
                 a.target.scope = i;
                 a.message = "";
@@ -275,9 +313,9 @@ fn editor(ui: &mut Ui, a: &mut Alignment) -> Option<bool> {
         if button(
             ui,
             if a.turn_page {
-                "Только угол"
+                tr("Angle only", "Только угол")
             } else {
-                "Совместить"
+                tr("Align", "Совместить")
             },
             true,
             235.,
@@ -287,9 +325,9 @@ fn editor(ui: &mut Ui, a: &mut Alignment) -> Option<bool> {
         if button(
             ui,
             if a.turn_page {
-                "Сброс угла"
+                tr("Reset angle", "Сброс угла")
             } else {
-                "Сбросить"
+                tr("Reset", "Сбросить")
             },
             false,
             202.,
@@ -306,15 +344,21 @@ fn editor(ui: &mut Ui, a: &mut Alignment) -> Option<bool> {
         turns(ui, a);
     } else {
         ui.horizontal(|ui| {
-            caption(ui, "Опора");
-            for (w, name) in [(false, "Ладонь"), (true, "Запястье")] {
+            caption(ui, tr("Origin", "Опора"));
+            for (w, name) in [
+                (false, tr("Palm", "Ладонь")),
+                (true, tr("Wrist", "Запястье")),
+            ] {
                 if button(ui, name, a.draft.profile().wrist == w, 161.) {
                     a.pivot(w);
                 }
             }
             ui.add_space(21.);
-            caption(ui, "Шаг");
-            for (fine, name) in [(false, "5 мм   /   2°"), (true, "1 мм   /   0,5°")] {
+            caption(ui, tr("Step", "Шаг"));
+            for (fine, name) in [
+                (false, tr("5 mm   /   2°", "5 мм   /   2°")),
+                (true, tr("1 mm   /   0.5°", "1 мм   /   0,5°")),
+            ] {
                 if button(ui, name, a.fine == fine, 165.) {
                     a.fine = fine;
                 }
@@ -322,15 +366,15 @@ fn editor(ui: &mut Ui, a: &mut Alignment) -> Option<bool> {
         });
         ui.separator();
         ui.columns(2, |cols| {
-            caption(&mut cols[0], "Смещение, мм");
-            caption(&mut cols[1], "Поворот, °");
+            caption(&mut cols[0], tr("Offset, mm", "Смещение, мм"));
+            caption(&mut cols[1], tr("Rotation, °", "Поворот, °"));
             for (col, axis, label) in [
-                (0, 2, "Дальше"),
-                (1, 3, "Пальцы вверх"),
-                (0, 1, "Выше"),
-                (1, 4, "Вправо"),
-                (0, 0, "Правее"),
-                (1, 5, "Крен"),
+                (0, 2, tr("Farther", "Дальше")),
+                (1, 3, tr("Fingers up", "Пальцы вверх")),
+                (0, 1, tr("Higher", "Выше")),
+                (1, 4, tr("Right", "Вправо")),
+                (0, 0, tr("To the right", "Правее")),
+                (1, 5, tr("Roll", "Крен")),
             ] {
                 cols[col].push_id(axis, |ui| {
                     ui.horizontal(|ui| {
@@ -353,7 +397,7 @@ fn editor(ui: &mut Ui, a: &mut Alignment) -> Option<bool> {
                             1 => value(values[0]),
                             2 => value(values[1]),
                             _ if (values[0] - values[1]).abs() < 0.1 => value(values[0]),
-                            _ => "Л / П".to_owned(),
+                            _ => tr("L / R", "Л / П").to_owned(),
                         };
                         ui.add_sized(
                             [144., 48.],
@@ -378,19 +422,25 @@ fn editor(ui: &mut Ui, a: &mut Alignment) -> Option<bool> {
     caption(
         ui,
         if a.message.is_empty() && a.turn_page {
-            "Для небольшого доворота попробуйте 1,5×. Выбор 1:1 отключает усиление."
+            tr(
+                "For a small boost try 1.5×. Choose 1:1 to turn off rotation gain.",
+                "Для небольшого доворота попробуйте 1,5×. Выбор 1:1 отключает усиление.",
+            )
         } else if a.message.is_empty() {
-            "Поправка видна сразу. Если руки слишком близко, нажмите «+» у «Дальше»."
+            tr(
+                "Preview changes live. If hands are too close, press “+” next to “Farther”.",
+                "Поправка видна сразу. Если руки слишком близко, нажмите «+» у «Дальше».",
+            )
         } else {
             a.message
         },
     );
     ui.horizontal(|ui| {
-        if button(ui, "Отменить", false, 220.) {
+        if button(ui, tr("Cancel", "Отменить"), false, 220.) {
             action = Some(false);
         }
         ui.add_space(365.);
-        if button(ui, "Сохранить", true, 280.) {
+        if button(ui, tr("Save", "Сохранить"), true, 280.) {
             action = Some(true);
         }
     });

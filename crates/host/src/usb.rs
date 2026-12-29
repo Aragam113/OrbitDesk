@@ -1,6 +1,8 @@
 //! Optional local USB update. Only a paired build may offer it. This module
 //! is unreachable from the network and never uninstalls an app or enables ADB.
 use anyhow::{Context, Result, bail, ensure};
+use orbit_wire::language::tr;
+use orbit_wire::trf;
 use ring::digest::{self, SHA256};
 use std::{
     fs::OpenOptions,
@@ -33,8 +35,11 @@ impl Update {
             ui.spinner();
             return;
         }
-        let button = "Обновить Quest по USB";
-        let hint = "Обновить и открыть OrbitDesk на одном шлеме. Данные приложения сохранятся.";
+        let button = tr("Update Quest via USB", "Обновить Quest по USB");
+        let hint = tr(
+            "Update and open OrbitDesk on one headset. Your app data will be kept.",
+            "Обновить и открыть OrbitDesk на одном шлеме. Данные приложения сохранятся.",
+        );
         if ui.button(button).on_hover_text(hint).clicked() {
             self.message = None;
             let (tx, rx) = oneshot::channel();
@@ -50,12 +55,19 @@ impl Update {
                 Ok(Ok(note)) => self.message = Some((note, true)),
                 Ok(Err(e)) => self.message = Some((format!("{e:#}"), false)),
                 Err(oneshot::error::TryRecvError::Empty) => {
-                    ui.label("Проверяю пакет и подключение Quest. Оставьте кабель подключённым.");
+                    ui.label(tr(
+                        "Checking the package and Quest connection. Keep the cable plugged in.",
+                        "Проверяю пакет и подключение Quest. Оставьте кабель подключённым.",
+                    ));
                     return;
                 }
                 Err(oneshot::error::TryRecvError::Closed) => {
                     self.message = Some((
-                        "Операция прервана. Проверьте подключение USB.".into(),
+                        tr(
+                            "Operation interrupted. Check the USB connection.",
+                            "Операция прервана. Проверьте подключение USB.",
+                        )
+                        .into(),
                         false,
                     ))
                 }
@@ -97,7 +109,10 @@ fn adb() -> Result<PathBuf> {
         .flatten()
         .map(|p| p.join(r"platform-tools\adb.exe"))
         .find(|p| crate::tools::local_executable(p, &["adb.exe"]))
-        .context("Не найден ADB. Укажите Android SDK в ANDROID_HOME.")
+        .context(tr(
+            "ADB not found. Set ANDROID_HOME to the Android SDK folder.",
+            "Не найден ADB. Укажите Android SDK в ANDROID_HOME.",
+        ))
 }
 fn valid_id(id: &str) -> bool {
     (3..=72).contains(&id.len())
@@ -127,19 +142,34 @@ fn device_command(adb: &Path) -> Command {
 async fn output(mut cmd: Command, seconds: u64) -> Result<String> {
     let out = tokio::time::timeout(Duration::from_secs(seconds), cmd.output())
         .await
-        .context("Истекло время ответа ADB. Проверьте USB.")??;
+        .context(tr(
+            "ADB timed out. Check USB.",
+            "Истекло время ответа ADB. Проверьте USB.",
+        ))??;
     if !out.status.success() {
         let text = String::from_utf8_lossy(&out.stderr);
         if text.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE") {
-            bail!("Android отклонил подпись. Старая установка сохранена.");
+            bail!(tr(
+                "Android rejected the signature. The existing installation was kept.",
+                "Android отклонил подпись. Старая установка сохранена."
+            ));
         }
         if text.contains("INSTALL_FAILED_VERSION_DOWNGRADE") {
-            bail!("На шлеме уже установлена более новая версия.");
+            bail!(tr(
+                "A newer version is already installed on Quest.",
+                "На шлеме уже установлена более новая версия."
+            ));
         }
         if text.contains("INSTALL_FAILED_INSUFFICIENT_STORAGE") {
-            bail!("Недостаточно места на Quest.");
+            bail!(tr(
+                "Not enough space on Quest.",
+                "Недостаточно места на Quest."
+            ));
         }
-        bail!("Нужен один Quest по USB. Проверьте кабель и разрешение отладки в шлеме.");
+        bail!(tr(
+            "Connect one Quest by USB. Check the cable and allow debugging in the headset.",
+            "Нужен один Quest по USB. Проверьте кабель и разрешение отладки в шлеме."
+        ));
     }
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned())
 }
@@ -151,19 +181,30 @@ async fn install() -> Result<String> {
         .read(true)
         .share_mode(1)
         .open(&apk)
-        .with_context(|| format!("Положите {APK} из этой сборки рядом с OrbitDesk.exe"))?;
+        .with_context(|| {
+            trf!(
+                "Place {APK} from this build next to OrbitDesk.exe",
+                "Положите {APK} из этой сборки рядом с OrbitDesk.exe"
+            )
+        })?;
     ensure!(
         file.metadata()?.len() < 128 * 1024 * 1024,
-        "Неожиданный размер APK"
+        tr("Unexpected APK size", "Неожиданный размер APK")
     );
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)?;
     ensure!(
         validate_digest(
             &bytes,
-            EXPECTED.context("Соберите ПК и Quest одновременно")?
+            EXPECTED.context(tr(
+                "Build the PC and Quest apps together",
+                "Соберите ПК и Quest одновременно"
+            ))?
         ),
-        "APK не соответствует этой сборке OrbitDesk"
+        tr(
+            "This APK does not match your OrbitDesk build",
+            "APK не соответствует этой сборке OrbitDesk"
+        )
     );
     drop(bytes);
     let mut usb = device_command(&adb);
@@ -171,7 +212,10 @@ async fn install() -> Result<String> {
     let id = output(usb, 12).await?;
     ensure!(
         valid_id(&id),
-        "Подключите один шлем по USB и разрешите отладку."
+        tr(
+            "Connect one headset by USB and allow debugging.",
+            "Подключите один шлем по USB и разрешите отладку."
+        )
     );
     let run = |args: &[&str]| {
         let mut cmd = device_command(&adb);
@@ -181,26 +225,35 @@ async fn install() -> Result<String> {
     let model = output(run(&["shell", "getprop", "ro.product.model"]), 10).await?;
     ensure!(
         is_quest(&model),
-        "Подключённое по USB устройство не является Quest"
+        tr(
+            "The connected USB device is not a Quest",
+            "Подключённое по USB устройство не является Quest"
+        )
     );
     let abi = output(run(&["shell", "getprop", "ro.product.cpu.abilist"]), 10).await?;
     ensure!(
         abi.split(',').any(|s| s == "arm64-v8a"),
-        "Требуется Quest ARM64"
+        tr("An ARM64 Quest is required", "Требуется Quest ARM64")
     );
     let mut install = run(&["install", "-r"]);
     install.arg(apk);
     let result = output(install, 120).await?;
     ensure!(
         result.lines().any(|s| s.trim() == "Success"),
-        "Android не подтвердил установку. Проверьте свободное место и версию."
+        tr(
+            "Android did not confirm the installation. Check available space and version.",
+            "Android не подтвердил установку. Проверьте свободное место и версию."
+        )
     );
     let check = output(run(&["shell", "dumpsys", "package", APP]), 12).await?;
     ensure!(
         check
             .lines()
             .any(|s| s.trim().strip_prefix("versionName=") == Some(VERSION)),
-        "Проверьте установленную версию в шлеме."
+        tr(
+            "Check the installed version on Quest.",
+            "Проверьте установленную версию в шлеме."
+        )
     );
     let open = output(
         run(&[
@@ -218,11 +271,13 @@ async fn install() -> Result<String> {
     )
     .await;
     if open.is_ok_and(|msg| !msg.contains("Error:")) {
-        Ok(format!(
+        Ok(trf!(
+            "OrbitDesk {VERSION} installed. Choose “PC in headset” or “Background mode” on Quest.",
             "OrbitDesk {VERSION} установлен. В Quest выберите «ПК в шлеме» или «Фоновый режим»."
         ))
     } else {
-        Ok(format!(
+        Ok(trf!(
+            "OrbitDesk {VERSION} installed. Open the app on Quest.",
             "OrbitDesk {VERSION} установлен. Откройте приложение в шлеме."
         ))
     }

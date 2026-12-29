@@ -1,3 +1,4 @@
+use crate::language::tr;
 use crate::{Client, MAX_CONTROL, Server, Session, VERSION, discovery::Candidate};
 use anyhow::{Context, Result, bail, ensure};
 use quinn::{Connection, Endpoint, RecvStream, SendStream, TransportConfig};
@@ -60,7 +61,7 @@ pub(crate) async fn dial(peer: SocketAddr, der: &[u8]) -> Result<(Endpoint, Conn
     endpoint.set_default_client_config(cfg);
     let c = timeout(TIMEOUT, endpoint.connect(peer, NAME)?)
         .await
-        .context("Нет ответа QUIC")??;
+        .context(tr("No QUIC response", "Нет ответа QUIC"))??;
     Ok((endpoint, c))
 }
 
@@ -161,7 +162,10 @@ impl Pending {
             };
             ensure!(
                 !pcvr || (capable && stereo_v2),
-                "Для SteamVR обновите OrbitDesk на шлеме до 0.5.0"
+                tr(
+                    "Update OrbitDesk on Quest to 0.5.0 or later for SteamVR",
+                    "Для SteamVR обновите OrbitDesk на шлеме до 0.5.0"
+                )
             );
             let quick = single && one_headset;
             let handoff = !pcvr && capable && switching && stereo_v2 && offer;
@@ -244,7 +248,10 @@ impl Pending {
         };
         ensure!(
             !(pcvr || handoff) || stereo_v2,
-            "Для SteamVR обновите OrbitDesk на ПК до 0.5.0"
+            tr(
+                "Update OrbitDesk on PC to 0.5.0 or later for SteamVR",
+                "Для SteamVR обновите OrbitDesk на ПК до 0.5.0"
+            )
         );
         ensure!(!quick || single, "unexpected quick pairing");
         ensure!(!(pcvr && handoff), "invalid mode offer");
@@ -276,7 +283,13 @@ impl Pending {
         self.confirm_mode(false).await
     }
     pub async fn confirm_mode(mut self, steam: bool) -> Result<(Session, Control)> {
-        ensure!(!steam || self.handoff, "ПК не предложил режим SteamVR");
+        ensure!(
+            !steam || self.handoff,
+            tr(
+                "PC did not offer SteamVR mode",
+                "ПК не предложил режим SteamVR"
+            )
+        );
         let message = if steam {
             Client::ConfirmSteam
         } else {
@@ -285,7 +298,7 @@ impl Pending {
         send(&mut self.send, &message).await?;
         let reply: Server = timeout(DECISION_TIME, recv(&mut self.recv)).await??;
         let Server::Start(s) = reply else {
-            bail!("Подключение отклонено")
+            bail!(tr("Connection declined", "Подключение отклонено"))
         };
         s.validate()?;
         ensure!(s.mode_epoch.unwrap_or(0) == 0, "invalid initial mode");
@@ -372,6 +385,7 @@ mod tests {
                 panels: vec![Panel {
                     id: 0,
                     label: "screen".into(),
+                    monitor: None,
                     width: 1280,
                     height: 720,
                     fps: 60,
@@ -447,6 +461,7 @@ mod tests {
                 panels: vec![Panel {
                     id: 0,
                     label: "screen".into(),
+                    monitor: None,
                     width: 1280,
                     height: 720,
                     fps: 60,

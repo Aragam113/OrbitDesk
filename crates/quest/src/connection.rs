@@ -1,4 +1,6 @@
 use super::*;
+use orbit_wire::language::tr;
+use orbit_wire::trf;
 use orbit_wire::{Interruption, Quality};
 
 #[derive(Default)]
@@ -57,12 +59,15 @@ impl Room {
     }
     pub(super) fn network_page(&mut self, ui: &mut Ui, session: &Session) {
         if self.practicing() {
-            title(ui, "Тренировка без ПК");
+            title(ui, tr("Practice offline", "Тренировка без ПК"));
             caption(
                 ui,
-                "Здесь нет сетевого потока. Подключитесь к компьютеру, чтобы увидеть статистику и выбрать качество.",
+                tr(
+                    "No stream in practice mode. Connect to a PC for statistics and quality controls.",
+                    "Здесь нет сетевого потока. Подключитесь к компьютеру, чтобы увидеть статистику и выбрать качество.",
+                ),
             );
-            if button(ui, "К поиску", true, 200.) {
+            if button(ui, tr("Find PC", "К поиску"), true, 200.) {
                 self.net.discover(None);
             }
             return;
@@ -72,9 +77,9 @@ impl Room {
             ui.add_enabled_ui(supported, |ui| {
                 ui.horizontal(|ui| {
                     for (q, name) in [
-                        (Quality::Native, "Как на ПК"),
-                        (Quality::Balanced, "Баланс"),
-                        (Quality::Saver, "Экономия"),
+                        (Quality::Native, tr("PC settings", "Как на ПК")),
+                        (Quality::Balanced, tr("Balanced", "Баланс")),
+                        (Quality::Saver, tr("Saver", "Экономия")),
                     ] {
                         if button(ui, name, q == self.stream.quality, 160.) {
                             self.stream.quality = q;
@@ -82,12 +87,12 @@ impl Room {
                     }
                 });
             });
-            if button(ui, "Статистика", self.stream.hud, 155.) {
+            if button(ui, tr("Statistics", "Статистика"), self.stream.hud, 155.) {
                 self.stream.hud = !self.stream.hud;
             }
             if button(
                 ui,
-                "Слой HD",
+                tr("HD layer", "Слой HD"),
                 self.settings.hd_layer && !self.stream.layer_error,
                 140.,
             ) {
@@ -99,16 +104,24 @@ impl Room {
         caption(
             ui,
             if !supported {
-                "Для изменения качества обновите приложение на ПК до 0.3.0."
+                tr(
+                    "Update the PC app to version 0.3.0 or later to change quality.",
+                    "Для изменения качества обновите приложение на ПК до 0.3.0.",
+                )
             } else {
                 match self.stream.quality {
-                    Quality::Native => "Пределы задаются на ПК. Скрытые экраны не занимают канал.",
-                    Quality::Balanced => {
-                        "До 30 кадров/с и 75 % битрейта ПК. Подходит для работы с текстом."
-                    }
-                    Quality::Saver => {
-                        "До 20 кадров/с и 45 % битрейта ПК. Для загруженной сети Wi-Fi."
-                    }
+                    Quality::Native => tr(
+                        "Set limits on the PC. Hidden screens use no bandwidth.",
+                        "Пределы задаются на ПК. Скрытые экраны не занимают канал.",
+                    ),
+                    Quality::Balanced => tr(
+                        "Up to 30 fps and 75% of the PC bitrate. Good for reading.",
+                        "До 30 кадров/с и 75 % битрейта ПК. Подходит для работы с текстом.",
+                    ),
+                    Quality::Saver => tr(
+                        "Up to 20 fps and 45% of the PC bitrate. For busy Wi-Fi networks.",
+                        "До 20 кадров/с и 45 % битрейта ПК. Для загруженной сети Wi-Fi.",
+                    ),
                 }
             },
         );
@@ -116,11 +129,12 @@ impl Room {
             let (fps, limit) = self.stream.quality.limit(p.fps, p.bitrate_kbps);
             let name = p.label.chars().take(17).collect::<String>();
             let status = if self.screens[i].is_none() && supported {
-                "На паузе".to_string()
+                tr("Paused", "На паузе").to_string()
             } else if let Some(issue) = self.stream.issues[i] {
                 issue.title().to_string()
             } else {
-                format!(
+                trf!(
+                    "{} of {} fps    •    {:.1} Mbps",
                     "{} из {} к/с    •    {:.1} Мбит/с",
                     self.fps[i],
                     fps,
@@ -134,22 +148,23 @@ impl Room {
                     ui.colored_label(TEAL,format!("{}   {name}",i+1));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{ui.label(status);});
                 });
-                caption(ui,format!("{} × {}     •     до {:.1} Мбит/с     •     очередь {} мс     •     пропуски {}",p.width,p.height,limit as f32/1000.,self.stream.backlog[i],self.stream.drops[i]));
+                caption(ui,trf!("{} × {}     •     up to {:.1} Mbps     •     queue {} ms     •     dropped {}", "{} × {}     •     до {:.1} Мбит/с     •     очередь {} мс     •     пропуски {}",p.width,p.height,limit as f32/1000.,self.stream.backlog[i],self.stream.drops[i]));
             });
         }
         caption(
             ui,
-            format!(
+            trf!(
+                "RTT {} ms    •    Scene {} fps    •    Display {} Hz    •    {}",
                 "RTT {} мс    •    Сцена {} к/с    •    Дисплей {} Гц    •    {}",
                 self.net.shared.rtt.load(Ordering::Relaxed),
                 self.stream.render_fps,
                 self.stream.display_hz,
                 if self.stream.layer_error {
-                    "Слой HD недоступен"
+                    tr("HD layer unavailable", "Слой HD недоступен")
                 } else if self.settings.hd_layer {
-                    "Высокая чёткость в фокусе"
+                    tr("HD on focused screen", "Высокая чёткость в фокусе")
                 } else {
-                    "Обычный рендер"
+                    tr("Standard rendering", "Обычный рендер")
                 }
             ),
         );

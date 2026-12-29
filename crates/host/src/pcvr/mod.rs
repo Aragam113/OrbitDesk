@@ -1,5 +1,7 @@
 //! Dedicated SteamVR session. The driver never receives a socket or network
 //! address. The only control inputs in this mode are headset, hands and Touch.
+use orbit_wire::language::tr;
+use orbit_wire::trf;
 mod gpu;
 pub(crate) mod grip;
 mod hands;
@@ -46,6 +48,7 @@ pub fn manifest(rate: u32, audio: bool) -> Session {
         panels: vec![Panel {
             id: 0,
             label: "SteamVR".into(),
+            monitor: None,
             width: WIDTH as u16,
             height: HEIGHT as u16,
             fps: HZ as u8,
@@ -88,7 +91,11 @@ fn produce(
         if !controls.hevc {
             return Err(e);
         }
-        controls.meter.lock().warning = "HEVC недоступен на видеокарте. Используется H.264.".into();
+        controls.meter.lock().warning = tr(
+            "GPU does not support HEVC. Using H.264.",
+            "HEVC недоступен на видеокарте. Используется H.264.",
+        )
+        .into();
         gpu::Encoder::open(initial, false)
     })?;
     controls.meter.lock().encoder = if gpu.hevc {
@@ -136,7 +143,8 @@ fn produce(
             if !fixed && target != gpu.mbps {
                 if let Err(err) = gpu.change_rate(target) {
                     fixed = true;
-                    controls.meter.lock().warning = format!(
+                    controls.meter.lock().warning = trf!(
+                        "Could not change bitrate. Keeping {} Mbps ({err})",
                         "Не удалось изменить битрейт. Остаётся {} Мбит/с ({err})",
                         gpu.mbps
                     );
@@ -356,9 +364,10 @@ pub async fn session(
     let to_peer = &pipe.to_peer;
     let requests = &mut pipe.requests;
     let calibration = grip::Calibration::load();
-    let host = Online(Arc::new(
-        Host::create().context("Уже запущен сеанс OrbitDesk PCVR")?,
-    ));
+    let host = Online(Arc::new(Host::create().context(tr(
+        "An OrbitDesk PC VR session is already running",
+        "Уже запущен сеанс OrbitDesk PCVR",
+    ))?));
     {
         let mut s = state.lock();
         host.0.emulate_touch(s.emulate_touch);
@@ -418,7 +427,10 @@ pub async fn session(
         jobs.spawn(async move {
             if let Err(err) = audio::stream(c, paused).await {
                 stats.lock().audio = false;
-                let _ = msg.try_send(Server::Notice(format!("Звук недоступен • {err}")));
+                let _ = msg.try_send(Server::Notice(trf!(
+                    "Audio unavailable • {err}",
+                    "Звук недоступен • {err}"
+                )));
             }
             std::future::pending::<Result<()>>().await
         });
@@ -443,7 +455,14 @@ pub async fn session(
     let mut current_frame = 0;
     let mut optical = 0;
     let mut previous_report = None;
-    notice(&state, to_peer, "Наденьте шлем и вернитесь в OrbitDesk");
+    notice(
+        &state,
+        to_peer,
+        tr(
+            "Put on your headset and return to OrbitDesk",
+            "Наденьте шлем и вернитесь в OrbitDesk",
+        ),
+    );
     loop {
         tokio::select! {
             _=c.closed()=>return Ok(()),
@@ -487,7 +506,7 @@ pub async fn session(
                     let mut m=meter.lock();m.decoder_fps=fps;m.backlog_ms=backlog_ms;m.drops=drops;m.received_kbps=received_kbps;
                 }
                 Some(Client::View{..})=>{},
-                _=>bail!("В режиме PCVR доступен только ввод шлема, рук и контроллеров"),
+                _=>bail!(tr("PC VR accepts only headset, hand and controller input", "В режиме PCVR доступен только ввод шлема, рук и контроллеров")),
             },
             _=tick.tick()=>{
                 {
@@ -549,8 +568,8 @@ pub async fn session(
                 }
                 if *pause.borrow() || poses.stale(){
                     host.0.pause();
-                    notice(&state,to_peer,"Жду отслеживания Quest • вернитесь в OrbitDesk");
-                    ensure!(last_active.elapsed()<Duration::from_secs(120),"Нет отслеживания Quest в течение 2 минут");
+                    notice(&state,to_peer,tr("Waiting for Quest tracking • return to OrbitDesk", "Жду отслеживания Quest • вернитесь в OrbitDesk"));
+                    ensure!(last_active.elapsed()<Duration::from_secs(120),tr("No Quest tracking for 2 minutes", "Нет отслеживания Quest в течение 2 минут"));
                     continue;
                 }
                 last_active=Instant::now();
@@ -564,8 +583,8 @@ pub async fn session(
                 if !host.0.active(){
                     if let Some(at)=launched{
                         let delay=at.elapsed().as_secs();
-                        notice(&state,to_peer,if delay>14{"Жду шлем. Проверьте драйвер OrbitDesk в настройках SteamVR"}else{"Запускаю SteamVR • жду драйвер OrbitDesk"});
-                        ensure!(delay<75,"SteamVR не активировал драйвер. Закройте SteamVR и повторите подключение в OrbitDesk.");
+                        notice(&state,to_peer,if delay>14{tr("Waiting for Quest. Check the OrbitDesk driver in SteamVR settings", "Жду шлем. Проверьте драйвер OrbitDesk в настройках SteamVR")}else{tr("Starting SteamVR • waiting for the OrbitDesk driver", "Запускаю SteamVR • жду драйвер OrbitDesk")});
+                        ensure!(delay<75,tr("SteamVR did not activate the driver. Close SteamVR and reconnect in OrbitDesk.", "SteamVR не активировал драйвер. Закройте SteamVR и повторите подключение в OrbitDesk."));
                     }
                     continue;
                 }
@@ -578,8 +597,8 @@ pub async fn session(
                 let frames=meter.lock().frames;
                 if frames!=current_frame{current_frame=frames;last_frame=Instant::now();}
                 if frames==0||last_frame.elapsed()>Duration::from_secs(1){
-                    notice(&state,to_peer,"Драйвер подключён • жду стереокадры SteamVR");
-                    ensure!(last_frame.elapsed()<Duration::from_secs(55),"Нет стереокадров SteamVR. Проверьте композитор и настройки комнаты.");
+                    notice(&state,to_peer,tr("Driver connected • waiting for SteamVR stereo frames", "Драйвер подключён • жду стереокадры SteamVR"));
+                    ensure!(last_frame.elapsed()<Duration::from_secs(55),tr("No stereo frames from SteamVR. Check the compositor and room setup.", "Нет стереокадров SteamVR. Проверьте композитор и настройки комнаты."));
                 }else{notice(&state,to_peer,"");}
             }
         }

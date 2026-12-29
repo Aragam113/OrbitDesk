@@ -1,17 +1,18 @@
 //! Navigation owns no streams. Opening Cast, the mirror or USB tools never
 //! changes the host listener or swaps an active desktop for a new server.
 use super::*;
+use orbit_wire::language::tr;
 
 impl Page {
     pub(super) fn label(self) -> &'static str {
         match self {
-            Self::Home => "Главная",
-            Self::Desk => "Рабочий стол",
+            Self::Home => tr("Home", "Главная"),
+            Self::Desk => tr("Desktop", "Рабочий стол"),
             Self::Vr => "SteamVR",
             Self::Cast => "Quest Cast",
-            Self::Mirror => "Вид из шлема",
-            Self::Quality => "Качество",
-            Self::Install => "Установка",
+            Self::Mirror => tr("Headset view", "Вид из шлема"),
+            Self::Quality => tr("Quality", "Качество"),
+            Self::Install => tr("Install", "Установка"),
         }
     }
 
@@ -144,6 +145,49 @@ impl Desk {
         }
     }
 
+    fn language_choices(&mut self, ui: &mut Ui) {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 5.;
+            let width = (ui.available_width() - 5.) * 0.5;
+            for (choice, code, name) in [
+                (Language::English, "EN", "English"),
+                (Language::Russian, "RU", "Русский"),
+            ] {
+                let active = choice == Language::current();
+                let label =
+                    RichText::new(code)
+                        .size(13.)
+                        .strong()
+                        .color(if active { GREEN } else { SUB });
+                if ui
+                    .add_sized(
+                        [width, 26.],
+                        egui::Button::new(label).selected(active).corner_radius(6.),
+                    )
+                    .on_hover_text(name)
+                    .clicked()
+                    && !active
+                {
+                    if let Some(dir) = self.language_dir.as_deref()
+                        && let Err(error) = choice.save(dir)
+                    {
+                        self.notice = trf!(
+                            "Could not save language • {error}",
+                            "Не удалось сохранить язык • {error}"
+                        );
+                        continue;
+                    }
+                    choice.activate();
+                    // Keep the stream snapshot and user-owned window titles intact.
+                    for source in self.sources.iter_mut().chain(&mut self.selected) {
+                        source.localize_monitor();
+                    }
+                    ui.ctx().request_repaint();
+                }
+            }
+        });
+    }
+
     pub(super) fn nav(&mut self, ctx: &egui::Context, pairing: bool) {
         let compact = ctx.content_rect().height() < 710.;
         let small = ctx.content_rect().width() < 990.;
@@ -206,7 +250,7 @@ impl Desk {
                     };
                     let selected = page == self.page;
                     let name = if page == Page::Home && pairing {
-                        "Запрос Quest"
+                        tr("Quest request", "Запрос Quest")
                     } else {
                         page.label()
                     };
@@ -261,6 +305,7 @@ impl Desk {
                         self.navigate(page);
                     }
                 }
+                self.language_choices(ui);
                 ui.with_layout(Layout::bottom_up(Align::LEFT), |ui| {
                     ui.horizontal(|ui| {
                         ui.add_space(4.);
@@ -270,16 +315,21 @@ impl Desk {
                     if ui
                         .add_enabled(
                             active,
-                            egui::Button::new(RichText::new("Остановить всё").color(if active {
-                                CORAL
-                            } else {
-                                SUB
-                            }))
+                            egui::Button::new(
+                                RichText::new(tr("Stop all", "Остановить всё")).color(if active {
+                                    CORAL
+                                } else {
+                                    SUB
+                                }),
+                            )
                             .fill(PANEL)
                             .corner_radius(8.)
                             .min_size(vec2(ui.available_width(), 33.)),
                         )
-                        .on_hover_text("Отключить Quest, Cast, микрофон и локальные показы")
+                        .on_hover_text(tr(
+                            "Disconnect Quest and Cast, stop the microphone and all local streams",
+                            "Отключить Quest, Cast, микрофон и локальные показы",
+                        ))
                         .clicked()
                     {
                         self.stop_all(ctx);
@@ -297,10 +347,14 @@ impl Desk {
                         ui.add_space(3.);
                         let caption = match cast.microphone {
                             Some(voice) => voice.short(),
-                            None if cast.pc_audio => "Звук ПК в Quest",
-                            None if cast.activity == Activity::Confirm => "Подтвердите в Quest",
-                            None if cast.activity == Activity::Connecting => "Подключаем Cast…",
-                            _ => "Сеанс Quest Cast",
+                            None if cast.pc_audio => tr("PC audio to Quest", "Звук ПК в Quest"),
+                            None if cast.activity == Activity::Confirm => {
+                                tr("Confirm on Quest", "Подтвердите в Quest")
+                            }
+                            None if cast.activity == Activity::Connecting => {
+                                tr("Connecting Cast…", "Подключаем Cast…")
+                            }
+                            _ => tr("Quest Cast session", "Сеанс Quest Cast"),
                         };
                         if ui
                             .link(RichText::new(caption).size(13.).color(PEACH))
@@ -319,14 +373,14 @@ impl Desk {
                                 egui::Button::new(RichText::new(&ip).size(15.).monospace())
                                     .frame(false),
                             )
-                            .on_hover_text("Скопировать адрес ПК")
+                            .on_hover_text(tr("Copy PC address", "Скопировать адрес ПК"))
                             .clicked()
                         {
                             ctx.copy_text(ip);
                         }
                         ui.horizontal(|ui| {
                             ui.add_space(4.);
-                            label(ui, "Адрес ПК");
+                            label(ui, tr("PC address", "Адрес ПК"));
                         });
                     }
                 });
@@ -352,30 +406,34 @@ impl Desk {
                         if self.page == Page::Install {
                             label(ui, "Quest  •  USB");
                         } else if idle {
-                            if ui.button("Остановить ожидание").clicked() {
+                            if ui
+                                .button(tr("Stop listening", "Остановить ожидание"))
+                                .clicked()
+                            {
                                 self.stop();
                             }
-                            ui.colored_label(GREEN, "ПК доступен");
+                            ui.colored_label(GREEN, tr("PC available", "ПК доступен"));
                         } else if self.pending == Pending::Apply && !active {
-                            if action(ui, "Применить", GREEN) {
+                            if action(ui, tr("Apply", "Применить"), GREEN) {
                                 self.check_vr();
                                 self.begin();
                             }
-                            label(ui, "Ожидание на паузе");
+                            label(ui, tr("Discovery paused", "Ожидание на паузе"));
                         } else if active {
                             let text = if self.in_pcvr() {
-                                "Завершить PCVR"
+                                tr("End PC VR", "Завершить PCVR")
                             } else {
-                                "Отключить Quest"
+                                tr("Disconnect Quest", "Отключить Quest")
                             };
                             if action(ui, text, CORAL) {
                                 self.stop();
                             }
                         } else if overlay {
-                            ui.colored_label(GREEN, "OpenVR активен");
+                            ui.colored_label(GREEN, tr("OpenVR active", "OpenVR активен"));
                         } else if self.page == Page::Vr {
                             ui.colored_label(LILAC, "OpenVR   /   PCVR");
-                        } else if action(ui, "Подключить Quest", GREEN) {
+                        } else if action(ui, tr("Connect Quest", "Подключить Quest"), GREEN)
+                        {
                             self.check_vr();
                             self.begin();
                         }
@@ -424,24 +482,33 @@ impl Desk {
         let requested = h.live.lock().input_requested;
         ui.horizontal_wrapped(|ui| {
             if ui
-                .checkbox(&mut self.input, "Мышь и клавиатура")
-                .on_hover_text("Разрешить указателю Quest управлять Windows")
+                .checkbox(
+                    &mut self.input,
+                    tr("Mouse and keyboard", "Мышь и клавиатура"),
+                )
+                .on_hover_text(tr(
+                    "Allow the Quest pointer to control Windows",
+                    "Разрешить указателю Quest управлять Windows",
+                ))
                 .changed()
             {
                 h.live.lock().input_requested = false;
                 h.input.send_replace(self.input);
             }
             if requested && !self.input {
-                ui.colored_label(PEACH, "Запрос из шлема");
-                if ui.button("Отклонить").clicked() {
+                ui.colored_label(PEACH, tr("Headset request", "Запрос из шлема"));
+                if ui.button(tr("Decline", "Отклонить")).clicked() {
                     let mut live = h.live.lock();
                     live.input_requested = false;
                     live.declined = true;
                 }
             } else if self.input {
-                ui.colored_label(GREEN, "Управление с Quest включено");
+                ui.colored_label(
+                    GREEN,
+                    tr("Quest control enabled", "Управление с Quest включено"),
+                );
             } else {
-                label(ui, "Только просмотр");
+                label(ui, tr("View only", "Только просмотр"));
             }
         });
     }
@@ -458,30 +525,42 @@ impl Desk {
         if sharing {
             ui.colored_label(
                 PEACH,
-                "Завершите активный сеанс перед обновлением OrbitDesk на шлеме.",
+                tr(
+                    "End the current session before updating OrbitDesk on Quest.",
+                    "Завершите активный сеанс перед обновлением OrbitDesk на шлеме.",
+                ),
             );
         }
         let busy = self.usb.busy();
         label(
             ui,
-            "Подключите один Quest кабелем и разрешите USB-отладку в шлеме.",
+            tr(
+                "Connect one Quest by cable and allow USB debugging in the headset.",
+                "Подключите один Quest кабелем и разрешите USB-отладку в шлеме.",
+            ),
         );
         card(ui, |ui| {
             ui.horizontal(|ui| {
-                title(ui, "OrbitDesk для Quest");
+                title(ui, tr("OrbitDesk for Quest", "OrbitDesk для Quest"));
                 label(ui, format!("v{}", crate::usb::VERSION));
-                ui.colored_label(GREEN, "Один APK");
+                ui.colored_label(GREEN, tr("One APK", "Один APK"));
             });
             for (page, name, description) in [
                 (
                     Page::Desk,
-                    "ПК в шлеме",
-                    "Рабочий стол Windows, XR и игры SteamVR.",
+                    tr("PC in headset", "ПК в шлеме"),
+                    tr(
+                        "Windows desktop, XR and SteamVR games.",
+                        "Рабочий стол Windows, XR и игры SteamVR.",
+                    ),
                 ),
                 (
                     Page::Cast,
                     "Quest Cast",
-                    "В шлеме выберите «Фоновый режим» для игр Quest и Discord.",
+                    tr(
+                        "Choose “Background mode” on Quest for standalone games and Discord.",
+                        "В шлеме выберите «Фоновый режим» для игр Quest и Discord.",
+                    ),
                 ),
             ] {
                 ui.horizontal_wrapped(|ui| {
@@ -500,13 +579,19 @@ impl Desk {
             } else {
                 label(
                     ui,
-                    "Эта сборка для ПК не содержит проверенного пакета Quest.",
+                    tr(
+                        "This PC build has no verified Quest package.",
+                        "Эта сборка для ПК не содержит проверенного пакета Quest.",
+                    ),
                 );
             }
         });
         label(
             ui,
-            "Откройте OrbitDesk в библиотеке Quest и выберите режим. Для работы по Wi-Fi кабель можно отключить.",
+            tr(
+                "Open OrbitDesk in the Quest library and choose a mode. Unplug the cable to use Wi-Fi.",
+                "Откройте OrbitDesk в библиотеке Quest и выберите режим. Для работы по Wi-Fi кабель можно отключить.",
+            ),
         );
     }
 }

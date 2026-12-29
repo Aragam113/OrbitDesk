@@ -5,6 +5,7 @@ use crate::optical::{Input, Optical};
 use crate::turn::{GAINS, Turn};
 use glam::{EulerRot, Quat, Vec3};
 use orbit_pcvr::{buttons::*, skeleton::Joint};
+use orbit_wire::language::tr;
 use serde::{Deserialize, Serialize};
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -309,7 +310,10 @@ impl Alignment {
                     t.level = level;
                 }
             }
-            self.message = "Проверьте поворот в игре и сохраните.";
+            self.message = tr(
+                "Check wrist rotation in the game and save.",
+                "Проверьте поворот в игре и сохраните.",
+            );
         }
     }
     pub fn reset_angles(&mut self) {
@@ -321,7 +325,10 @@ impl Alignment {
                 p.turns[i] = Turn::default();
             }
         }
-        self.message = "Поворот сброшен. Положение сохранено.";
+        self.message = tr(
+            "Rotation reset. Position kept.",
+            "Поворот сброшен. Положение сохранено.",
+        );
     }
     pub fn reset(&mut self) {
         let t = self.target;
@@ -332,7 +339,7 @@ impl Alignment {
                 profile.turns[i] = Turn::default();
             }
         }
-        self.message = "Поправки сброшены";
+        self.message = tr("Adjustments reset", "Поправки сброшены");
     }
     pub fn nudge(&mut self, axis: usize, sign: f32) {
         let step = if axis < 3 {
@@ -353,7 +360,7 @@ impl Alignment {
                 h.deg[axis - 3] += step * sign
             }
             if !h.valid() {
-                self.message = "Достигнут предел поправки";
+                self.message = tr("Adjustment limit reached", "Достигнут предел поправки");
                 return;
             }
         }
@@ -374,18 +381,27 @@ impl Alignment {
             };
             let Some(held) = self.held[i] else { return };
             let Some(fit) = Fit::aligned(held.sent, matched, self.turn_page.then_some(h.mm)) else {
-                self.finish_step("Слишком большой сдвиг. Повторите с открытыми ладонями.");
+                self.finish_step(tr(
+                    "Offset too large. Try again with open palms.",
+                    "Слишком большой сдвиг. Повторите с открытыми ладонями.",
+                ));
                 return;
             };
             *h = fit;
         }
         *self.profile_mut() = p;
-        self.finish_step("Проверьте совпадение в игре и сохраните.");
+        self.finish_step(tr(
+            "Check alignment in the game and save.",
+            "Проверьте совпадение в игре и сохраните.",
+        ));
     }
     fn advance(&mut self, inputs: &[Input; 2], opt: [Option<Optical>; 2], dt: f32) {
         self.elapsed += dt;
         if self.elapsed > 25. {
-            self.finish_step("Время вышло. Кисти снова двигаются.");
+            self.finish_step(tr(
+                "Timed out. Your hands can move again.",
+                "Время вышло. Кисти снова двигаются.",
+            ));
             return;
         }
         let profile = self.draft.profile();
@@ -398,11 +414,14 @@ impl Alignment {
             }
             let Some(hand) = sample.filter(|h| !h.reserved) else {
                 if self.mode == Mode::Match {
-                    self.finish_step("Рука вышла из поля зрения. Повторите совмещение.");
+                    self.finish_step(tr(
+                        "Hand out of view. Repeat alignment.",
+                        "Рука вышла из поля зрения. Повторите совмещение.",
+                    ));
                 } else {
                     self.progress = 0.;
                     self.still = [Still::default(); 2];
-                    self.message = "Покажите выбранные руки";
+                    self.message = tr("Show the selected hands", "Покажите выбранные руки");
                 }
                 return;
             };
@@ -435,7 +454,10 @@ impl Alignment {
                 );
             }
             *self.profile_mut() = updated;
-            self.finish_step("Исходное положение задано. Проверьте поворот.");
+            self.finish_step(tr(
+                "Neutral pose set. Check the rotation.",
+                "Исходное положение задано. Проверьте поворот.",
+            ));
         } else if self.mode == Mode::Settle && stable >= 1. {
             for i in 0..2 {
                 if !self.target.includes(i) {
@@ -480,7 +502,7 @@ impl Alignment {
             self.pulse = 0.;
             self.consumed = true;
             if self.mode != Mode::Edit {
-                self.finish_step("Измерение остановлено");
+                self.finish_step(tr("Measurement stopped", "Измерение остановлено"));
             }
         }
         let right = &mut inputs[1].controller;

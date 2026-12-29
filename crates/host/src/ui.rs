@@ -9,6 +9,8 @@ use crate::{
 use egui::{self, Align, Color32 as Color, Frame, Layout, Rect, RichText, Stroke, Ui, pos2, vec2};
 use orbit_cast::viewer::{Activity, Viewer};
 use orbit_wire::discovery::{Lan, networks};
+use orbit_wire::language::{Language, tr};
+use orbit_wire::trf;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::VecDeque,
@@ -76,7 +78,7 @@ fn diagram(ui: &mut Ui, selected: &[Source]) {
         p.text(
             center,
             egui::Align2::CENTER_CENTER,
-            "Выберите источник ниже",
+            tr("Select a source below", "Выберите источник ниже"),
             egui::FontId::proportional(16.),
             SUB,
         );
@@ -217,7 +219,9 @@ impl Prefs {
         p
     }
     fn save(&self) -> anyhow::Result<()> {
-        let path = Self::path().ok_or_else(|| anyhow::anyhow!("Нет LocalAppData"))?;
+        let path = Self::path().ok_or_else(|| {
+            anyhow::anyhow!(tr("LocalAppData is unavailable", "Нет LocalAppData"))
+        })?;
         std::fs::create_dir_all(path.parent().unwrap())?;
         let tmp = path.with_extension("json.tmp");
         std::fs::write(&tmp, serde_json::to_vec_pretty(self)?)?;
@@ -234,6 +238,7 @@ mod home;
 #[path = "launcher.rs"]
 mod launcher;
 pub struct Desk {
+    language_dir: Option<PathBuf>,
     runtime: tokio::runtime::Handle,
     host: Option<Host>,
     sources: Vec<Source>,
@@ -270,7 +275,14 @@ impl Desk {
         route: Route,
     ) -> Self {
         style(ctx);
+        let language_dir = Prefs::path().and_then(|path| path.parent().map(PathBuf::from));
+        language_dir
+            .as_deref()
+            .map(Language::load)
+            .unwrap_or_default()
+            .activate();
         let mut desk = Self::with_sources(runtime, windows::sources(), networks(), Prefs::load());
+        desk.language_dir = language_dir;
         desk.instance = Some(instance);
         desk.check_vr();
         if route == Route::Cast {
@@ -304,6 +316,7 @@ impl Desk {
             .cloned()
             .collect();
         Self {
+            language_dir: None,
             receiver: Viewer::new(runtime.clone(), windows::panic_key),
             instance: None,
             pending: Pending::None,
@@ -322,7 +335,7 @@ impl Desk {
             overlay: None,
             vr_monitor: 0,
             vr_input: false,
-            vr_runtime: Err("Обновите статус драйвера".into()),
+            vr_runtime: Err(tr("Refresh driver status", "Обновите статус драйвера").into()),
             wireless: String::new(),
             scrcpy: None,
             image: None,
@@ -355,16 +368,28 @@ impl Desk {
             return;
         }
         let Some(lan) = self.interfaces.get(self.nic).cloned() else {
-            self.notice = "Выберите адаптер локальной сети".into();
+            self.notice = tr(
+                "Select a local network adapter",
+                "Выберите адаптер локальной сети",
+            )
+            .into();
             return;
         };
         if self.selected.is_empty() || self.selected.iter().any(|p| p.current().is_none()) {
-            self.notice = "Обновите список и выберите открытый монитор или окно".into();
+            self.notice = tr(
+                "Refresh and choose a monitor or an open window",
+                "Обновите список и выберите открытый монитор или окно",
+            )
+            .into();
             return;
         }
         let p = &self.prefs;
         if p.backend != Backend::Cpu && !tools::local_executable(&p.tools.ffmpeg, &["ffmpeg.exe"]) {
-            self.notice = "В «Качество» выберите ffmpeg.exe или встроенный OpenH264".into();
+            self.notice = tr(
+                "Under Quality, choose ffmpeg.exe or the built-in OpenH264 encoder",
+                "В «Качество» выберите ffmpeg.exe или встроенный OpenH264",
+            )
+            .into();
             return;
         }
         let single_display = self.sources.iter().filter(|s| s.is_monitor()).count() == 1;
@@ -428,15 +453,18 @@ impl Desk {
             self.stats(ui);
             label(
                 ui,
-                "Для возврата к мониторам удерживайте кнопку меню слева одну секунду.",
+                tr(
+                    "Hold the left Menu button for one second to return to your monitors.",
+                    "Для возврата к мониторам удерживайте кнопку меню слева одну секунду.",
+                ),
             );
             return;
         }
         card(ui, |ui| {
             ui.horizontal(|ui| {
-                title(ui, "Экраны в шлеме");
+                title(ui, tr("Screens in headset", "Экраны в шлеме"));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if !active && ui.button("Обновить").clicked() {
+                    if !active && ui.button(tr("Refresh", "Обновить")).clicked() {
                         self.refresh()
                     }
                     label(ui, format!("{} / 3", self.selected.len()));
@@ -454,7 +482,8 @@ impl Desk {
                 ui.horizontal_wrapped(|ui| {
                     ui.colored_label(
                         GREEN,
-                        format!(
+                        trf!(
+                            "{backend}   •   {} × {}   •   up to {} fps   •   {} Mbps",
                             "{backend}   •   {} × {}   •   до {} к/с   •   {} Мбит/с",
                             p.width,
                             p.height,
@@ -462,7 +491,7 @@ impl Desk {
                             p.bitrate_kbps / 1000
                         ),
                     );
-                    if ui.small_button("Качество").clicked() {
+                    if ui.small_button(tr("Quality", "Качество")).clicked() {
                         self.page = Page::Quality;
                     }
                 });
@@ -472,7 +501,10 @@ impl Desk {
                 {
                     ui.colored_label(
                         PEACH,
-                        "Для такой частоты и размера лучше включить аппаратный кодировщик.",
+                        tr(
+                            "Hardware encoding is recommended for this size and frame rate.",
+                            "Для такой частоты и размера лучше включить аппаратный кодировщик.",
+                        ),
                     );
                 }
             }
@@ -503,10 +535,10 @@ impl Desk {
                     label(ui, format!("{} × {}", s.area.width, s.area.height));
                     if !active {
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if ui.small_button("Убрать").clicked() {
+                            if ui.small_button(tr("Remove", "Убрать")).clicked() {
                                 remove = Some(i)
                             }
-                            if i != 0 && ui.small_button("В центр").clicked() {
+                            if i != 0 && ui.small_button(tr("Center", "В центр")).clicked() {
                                 primary = Some(i)
                             }
                         });
@@ -522,10 +554,14 @@ impl Desk {
             if !active && self.selected.len() < 3 {
                 egui::ComboBox::from_id_salt("src")
                     .width(ui.available_width() - 14.)
-                    .selected_text("+   Добавить монитор или окно")
+                    .selected_text(tr(
+                        "+   Add monitor or window",
+                        "+   Добавить монитор или окно",
+                    ))
                     .show_ui(ui, |ui| {
                         ui.add(
-                            egui::TextEdit::singleline(&mut self.filter).hint_text("Найти окно"),
+                            egui::TextEdit::singleline(&mut self.filter)
+                                .hint_text(tr("Find window", "Найти окно")),
                         );
                         let filter = self.filter.to_lowercase();
                         for s in &self.sources {
@@ -537,9 +573,9 @@ impl Desk {
                             let txt = format!(
                                 "{}    {} × {}    {}",
                                 if s.is_monitor() {
-                                    "Монитор"
+                                    tr("Monitor", "Монитор")
                                 } else {
-                                    "Окно"
+                                    tr("Window", "Окно")
                                 },
                                 s.area.width,
                                 s.area.height,
@@ -556,7 +592,10 @@ impl Desk {
             if !active {
                 label(
                     ui,
-                    "Экран 01 находится в центре. Свёрнутые окна встают на паузу и возвращаются после разворачивания.",
+                    tr(
+                        "Screen 01 is in the center. Minimized windows pause and resume when restored.",
+                        "Экран 01 находится в центре. Свёрнутые окна встают на паузу и возвращаются после разворачивания.",
+                    ),
                 );
             }
         });
@@ -565,14 +604,14 @@ impl Desk {
             return;
         }
         card(ui, |ui| {
-            title(ui, "Доступ по Wi-Fi");
+            title(ui, tr("Wi-Fi access", "Доступ по Wi-Fi"));
             egui::ComboBox::from_id_salt("lan")
                 .width(ui.available_width() - 10.)
                 .selected_text(
                     self.interfaces
                         .get(self.nic)
                         .map(|i| format!("{}   •   {}", i.ip, i.name))
-                        .unwrap_or("Нет локального IPv4".into()),
+                        .unwrap_or(tr("No local IPv4 address", "Нет локального IPv4").into()),
                 )
                 .show_ui(ui, |ui| {
                     for (i, net) in self.interfaces.iter().enumerate() {
@@ -584,20 +623,30 @@ impl Desk {
                     }
                 });
             ui.horizontal_wrapped(|ui| {
-                ui.checkbox(&mut self.input, "Мышь и клавиатура");
-                ui.checkbox(&mut self.prefs.audio, "Звук ПК");
-                ui.checkbox(&mut self.prefs.mirror, "Вид из шлема");
+                ui.checkbox(
+                    &mut self.input,
+                    tr("Mouse and keyboard", "Мышь и клавиатура"),
+                );
+                ui.checkbox(&mut self.prefs.audio, tr("PC audio", "Звук ПК"));
+                ui.checkbox(&mut self.prefs.mirror, tr("Headset view", "Вид из шлема"));
             });
             ui.checkbox(
                 &mut self.prefs.reconnect,
-                "Ждать шлем 45 секунд при обрыве связи",
+                tr(
+                    "Wait 45 seconds for the headset to reconnect",
+                    "Ждать шлем 45 секунд при обрыве связи",
+                ),
             )
-            .on_hover_text(
+            .on_hover_text(tr(
+                "Same IP only. Approval is required again. Remote control will be off.",
                 "Только с прежнего IP. Потребуется подтверждение. Управление будет выключено.",
-            );
+            ));
             label(
                 ui,
-                "Выберите сетевую карту ПК в подсети Quest. Откройте «ПК в шлеме». Если появится код, сверьте его на обоих устройствах.",
+                tr(
+                    "Choose the PC adapter on the Quest subnet. Open “PC in headset”. If a code appears, check it on both devices.",
+                    "Выберите сетевую карту ПК в подсети Quest. Откройте «ПК в шлеме». Если появится код, сверьте его на обоих устройствах.",
+                ),
             );
         });
     }
@@ -608,38 +657,65 @@ impl Desk {
         let mut s = host.live.lock();
         card(ui, |ui| {
             match &s.phase.clone() {
-                Phase::Starting => title(ui, "Запускаю сервер…"),
+                Phase::Starting => title(ui, tr("Starting server…", "Запускаю сервер…")),
                 Phase::Listening => {
-                    title(ui, "Откройте OrbitDesk в шлеме");
+                    title(
+                        ui,
+                        tr(
+                            "Open OrbitDesk in the headset",
+                            "Откройте OrbitDesk в шлеме",
+                        ),
+                    );
                     label(
                         ui,
-                        "Если ПК не появился автоматически, введите в шлеме адрес слева.",
+                        tr(
+                            "If the PC does not appear, enter the address on the left in your headset.",
+                            "Если ПК не появился автоматически, введите в шлеме адрес слева.",
+                        ),
                     );
                 }
                 Phase::Reconnecting(ip, until) => {
                     let seconds = until.saturating_duration_since(Instant::now()).as_secs() + 1;
                     title(
                         ui,
-                        format!("Связь с {ip} прервалась    •    осталось {seconds} с"),
+                        trf!(
+                            "Lost connection to {ip}    •    {seconds} s left",
+                            "Связь с {ip} прервалась    •    осталось {seconds} с"
+                        ),
                     );
                     label(
                         ui,
-                        "Нажмите «Повторить подключение» в шлеме. Показ и управление остановлены.",
+                        tr(
+                            "Select “Reconnect” in your headset. Sharing and control have stopped.",
+                            "Нажмите «Повторить подключение» в шлеме. Показ и управление остановлены.",
+                        ),
                     );
                 }
                 Phase::Verify(ip, code) => {
-                    title(ui, format!("Запрос доступа • {ip}"));
+                    title(ui, trf!("Access request • {ip}", "Запрос доступа • {ip}"));
                     if s.game_available {
-                        ui.checkbox(&mut s.allow_game, "Разрешить запуск SteamVR из меню шлема");
+                        ui.checkbox(
+                            &mut s.allow_game,
+                            tr(
+                                "Allow launching SteamVR from Quest",
+                                "Разрешить запуск SteamVR из меню шлема",
+                            ),
+                        );
                         label(
                             ui,
-                            "Для возврата к мониторам удерживайте кнопку меню слева одну секунду.",
+                            tr(
+                                "Hold the left Menu button for one second to return to your monitors.",
+                                "Для возврата к мониторам удерживайте кнопку меню слева одну секунду.",
+                            ),
                         );
                     }
                     if s.pcvr {
                         label(
                             ui,
-                            "PCVR • ПК получит позу шлема, действия контроллеров и запустит SteamVR.",
+                            tr(
+                                "PC VR • The PC will receive headset and controller input and launch SteamVR.",
+                                "PCVR • ПК получит позу шлема, действия контроллеров и запустит SteamVR.",
+                            ),
                         );
                     }
                     if !s.quick {
@@ -648,23 +724,29 @@ impl Desk {
                     label(
                         ui,
                         if s.quick {
-                            "Подтверждайте только свои запросы из Quest."
+                            tr(
+                                "Only approve requests you started from Quest.",
+                                "Подтверждайте только свои запросы из Quest.",
+                            )
                         } else {
-                            "Сверьте код на обоих устройствах."
+                            tr(
+                                "Compare the code on both devices.",
+                                "Сверьте код на обоих устройствах.",
+                            )
                         },
                     );
                     ui.horizontal(|ui| {
                         let decision = if action(
                             ui,
                             if s.quick {
-                                "Разрешить показ"
+                                tr("Allow sharing", "Разрешить показ")
                             } else {
-                                "Код совпадает"
+                                tr("Codes match", "Код совпадает")
                             },
                             GREEN,
                         ) {
                             Some(true)
-                        } else if ui.button("Отклонить").clicked() {
+                        } else if ui.button(tr("Decline", "Отклонить")).clicked() {
                             Some(false)
                         } else {
                             None
@@ -676,7 +758,10 @@ impl Desk {
                         }
                     });
                 }
-                Phase::Waiting(_) => title(ui, "Подтвердите подключение в шлеме"),
+                Phase::Waiting(_) => title(
+                    ui,
+                    tr("Confirm in your headset", "Подтвердите подключение в шлеме"),
+                ),
                 Phase::Stopped => (),
                 Phase::Connected(ip) => {
                     title(
@@ -684,9 +769,9 @@ impl Desk {
                         format!(
                             "{}   •   {ip}",
                             if s.paused {
-                                "На паузе"
+                                tr("Paused", "На паузе")
                             } else {
-                                "Шлем подключён"
+                                tr("Headset connected", "Шлем подключён")
                             }
                         ),
                     );
@@ -705,14 +790,14 @@ impl Desk {
                     }
                     ui.horizontal_wrapped(|ui| {
                         let rate = self.history.back().copied().unwrap_or_default();
-                        ui.colored_label(GREEN, format!("{rate:.1} Мбит/с"));
-                        ui.label(format!("RTT  {:.1} мс", s.rtt_ms));
-                        ui.label(format!("Потери  {:.1} %", s.loss.min(100.)));
+                        ui.colored_label(GREEN, trf!("{rate:.1} Mbps", "{rate:.1} Мбит/с"));
+                        ui.label(trf!("RTT  {:.1} ms", "RTT  {:.1} мс", s.rtt_ms));
+                        ui.label(trf!("Loss  {:.1} %", "Потери  {:.1} %", s.loss.min(100.)));
                         if s.audio {
-                            label(ui, "Аудио 48 кГц")
+                            label(ui, tr("Audio 48 kHz", "Аудио 48 кГц"))
                         }
                         if s.casting {
-                            ui.colored_label(PEACH, "Трансляция");
+                            ui.colored_label(PEACH, tr("Streaming", "Трансляция"));
                         }
                     });
                     let (r, _) = ui
@@ -735,7 +820,12 @@ impl Desk {
                         if let Some(issue) = m.issue {
                             ui.colored_label(
                                 PEACH,
-                                format!("Экран {}   •   {}", i + 1, issue.title()),
+                                trf!(
+                                    "Screen {}   •   {}",
+                                    "Экран {}   •   {}",
+                                    i + 1,
+                                    issue.title()
+                                ),
                             );
                             if !m.warning.is_empty() && issue.terminal() {
                                 label(ui, &m.warning);
@@ -744,12 +834,17 @@ impl Desk {
                         }
                         label(
                             ui,
-                            format!(
+                            trf!(
+                                "{}  •  {}  •  target {:.1} Mbps  •  received {:.1} Mbps  •  PC {} / Quest {} of {} fps  •  queue {} ms  •  dropped {}",
                                 "{}  •  {}  •  цель {:.1} Мбит/с  •  приём {:.1} Мбит/с  •  ПК {} / Quest {} из {} к/с  •  очередь {} мс  •  пропуски {}",
                                 if s.pcvr {
-                                    format!("Стерео  •  рук в кадре {}", m.optical)
+                                    trf!(
+                                        "Stereo  •  hands tracked {}",
+                                        "Стерео  •  рук в кадре {}",
+                                        m.optical
+                                    )
                                 } else {
-                                    format!("Экран {}", i + 1)
+                                    trf!("Screen {}", "Экран {}", i + 1)
                                 },
                                 m.encoder,
                                 m.kbps as f32 / 1000.,
@@ -764,9 +859,12 @@ impl Desk {
                         if s.pcvr && m.delivery_ms != 0 {
                             label(
                                 ui,
-                                format!(
+                                trf!(
+                                    "Frame delivery with ACK p95 ≈ {} ms  •  dropped on PC per second {}  •  stream resets {}",
                                     "Доставка кадра с подтверждением p95 ≈ {} мс  •  пропущено на ПК за секунду {}  •  сбросов потока {}",
-                                    m.delivery_ms, m.skipped, m.resets
+                                    m.delivery_ms,
+                                    m.skipped,
+                                    m.resets
                                 ),
                             );
                         }
@@ -783,27 +881,33 @@ impl Desk {
     }
     fn quality(&mut self, ui: &mut Ui, active: bool) {
         if active {
-            ui.colored_label(PEACH, "Чтобы изменить кодирование, остановите показ.");
+            ui.colored_label(
+                PEACH,
+                tr(
+                    "Stop sharing to change the encoder.",
+                    "Чтобы изменить кодирование, остановите показ.",
+                ),
+            );
         }
         ui.add_enabled_ui(!active,|ui|{
             card(ui,|ui|{
-                title(ui,"Кодирование H.264");
+                title(ui,tr("H.264 encoding", "Кодирование H.264"));
                 ui.horizontal_wrapped(|ui|{
                     for b in [Backend::Cpu,Backend::Nvidia,Backend::Amd,Backend::Intel]{
                         ui.selectable_value(&mut self.prefs.backend,b,b.name());
                     }
                 });
                 let p=&mut self.prefs;
-                if p.backend==Backend::Cpu{label(ui,"Встроенное кодирование на процессоре. Начните с 1600 пикселей и 30 кадров/с.");}
+                if p.backend==Backend::Cpu{label(ui,tr("Built-in CPU encoding. Start with 1600 pixels and 30 fps.", "Встроенное кодирование на процессоре. Начните с 1600 пикселей и 30 кадров/с."));}
                 else{
                     file_row(ui,&mut p.tools.ffmpeg,"FFmpeg","ffmpeg.exe");
-                    label(ui,"Нужна сборка FFmpeg с выбранным аппаратным кодировщиком. При ошибке включится OpenH264.");
+                    label(ui,tr("Use FFmpeg with the selected hardware encoder. OrbitDesk falls back to OpenH264 on error.", "Нужна сборка FFmpeg с выбранным аппаратным кодировщиком. При ошибке включится OpenH264."));
                 }
                 if p.backend==Backend::Nvidia{
-                    ui.checkbox(&mut p.graphics_capture,"Захват Windows на видеокарте • D3D11");
-                    if !p.graphics_capture{ui.checkbox(&mut p.dxgi,"Desktop Duplication при одном мониторе без масштабирования");}
+                    ui.checkbox(&mut p.graphics_capture,tr("GPU capture on Windows • D3D11", "Захват Windows на видеокарте • D3D11"));
+                    if !p.graphics_capture{ui.checkbox(&mut p.dxgi,tr("Desktop Duplication for a single unscaled monitor", "Desktop Duplication при одном мониторе без масштабирования"));}
                     ui.horizontal_wrapped(|ui| {
-                        for (title,res,fps,bitrate) in [("Wi-Fi  •  60",2560,60,32),("Чёткий текст  •  72",3440,72,56),("Движение  •  90",2560,90,54)] {
+                        for (title,res,fps,bitrate) in [("Wi-Fi  •  60",2560,60,32),(tr("Crisp text  •  72", "Чёткий текст  •  72"),3440,72,56),(tr("Motion  •  90", "Движение  •  90"),2560,90,54)] {
                             if ui.selectable_label(p.res==res && p.fps==fps && p.rate==bitrate && p.graphics_capture,title).clicked(){
                                 (p.res,p.fps,p.rate,p.graphics_capture,p.adaptive)=(res,fps,bitrate,true,true);
                             }
@@ -811,28 +915,34 @@ impl Desk {
                     });
                 }
                 ui.separator();
-                ui.horizontal_wrapped(|ui|{ui.label("Длинная сторона");for n in [1280,1600,1920,2560,3440,3840]{ui.selectable_value(&mut p.res,n,n.to_string());}});
-                ui.horizontal_wrapped(|ui|{ui.label("Кадров в секунду");for n in [24,30,45,60,72,90]{ui.selectable_value(&mut p.fps,n,n.to_string());}});
-                ui.add(egui::Slider::new(&mut p.rate,3..=80).suffix(" Мбит/с").text("Основной экран"));
-                ui.checkbox(&mut p.adaptive,"Снижать битрейт при перегрузке сети");
-                label(ui, if p.backend==Backend::Cpu{"Боковые экраны до 1280 пикселей и 30 к/с."}else{"Боковые экраны до 1920 пикселей, 36 к/с и 16 Мбит/с. На неподвижном рабочем столе частота захвата может снижаться."});
+                ui.horizontal_wrapped(|ui|{ui.label(tr("Long edge", "Длинная сторона"));for n in [1280,1600,1920,2560,3440,3840]{ui.selectable_value(&mut p.res,n,n.to_string());}});
+                ui.horizontal_wrapped(|ui|{ui.label(tr("Frames per second", "Кадров в секунду"));for n in [24,30,45,60,72,90]{ui.selectable_value(&mut p.fps,n,n.to_string());}});
+                ui.add(egui::Slider::new(&mut p.rate,3..=80).suffix(tr(" Mbps", " Мбит/с")).text(tr("Main screen", "Основной экран")));
+                ui.checkbox(&mut p.adaptive,tr("Reduce bitrate during network congestion", "Снижать битрейт при перегрузке сети"));
+                label(ui, if p.backend==Backend::Cpu{tr("Side screens up to 1280 pixels and 30 fps.", "Боковые экраны до 1280 пикселей и 30 к/с.")}else{tr("Side screens up to 1920 pixels, 36 fps and 16 Mbps. Static desktops may use fewer frames.", "Боковые экраны до 1920 пикселей, 36 к/с и 16 Мбит/с. На неподвижном рабочем столе частота захвата может снижаться.")});
             });
         });
         card(ui, |ui| {
-            title(ui, "Локальные настройки");
+            title(ui, tr("Local settings", "Локальные настройки"));
             ui.checkbox(
                 &mut self.prefs.auto_wait,
-                "Ждать подключения Quest при запуске OrbitDesk",
+                tr(
+                    "Listen for Quest connections on startup",
+                    "Ждать подключения Quest при запуске OrbitDesk",
+                ),
             );
             label(
                 ui,
-                "Сохраняются качество, звук и пути к инструментам. Разрешение на ввод, код сопряжения и выбор окон не сохраняются.",
+                tr(
+                    "Saves quality, audio and tool paths. Input permissions, pairing codes and window selections are temporary.",
+                    "Сохраняются качество, звук и пути к инструментам. Разрешение на ввод, код сопряжения и выбор окон не сохраняются.",
+                ),
             );
-            if action(ui, "Сохранить", GREEN) {
+            if action(ui, tr("Save", "Сохранить"), GREEN) {
                 self.notice = self
                     .prefs
                     .save()
-                    .map(|_| "Настройки сохранены".into())
+                    .map(|_| tr("Settings saved", "Настройки сохранены").into())
                     .unwrap_or_else(|e| e.to_string());
             }
         });
@@ -840,8 +950,9 @@ impl Desk {
     fn mirror(&mut self, ui: &mut Ui) {
         card(ui, |ui| {
             ui.horizontal(|ui| {
-                title(ui, "Левый глаз • OrbitDesk");
-                if self.image.is_some() && ui.button("В отдельное окно").clicked() {
+                title(ui, tr("Left eye • OrbitDesk", "Левый глаз • OrbitDesk"));
+                if self.image.is_some() && ui.button(tr("Pop out", "В отдельное окно")).clicked()
+                {
                     self.popped = true;
                 }
             });
@@ -857,25 +968,37 @@ impl Desk {
             } else {
                 label(
                     ui,
-                    "Разрешите «Вид из шлема» до начала показа. В шлеме откройте меню и включите трансляцию. Передаётся только сцена OrbitDesk, без системных окон Quest.",
+                    tr(
+                        "Allow “Headset view” before sharing, then enable mirroring in the Quest menu. Only the OrbitDesk scene is shown. Quest system windows stay private.",
+                        "Разрешите «Вид из шлема» до начала показа. В шлеме откройте меню и включите трансляцию. Передаётся только сцена OrbitDesk, без системных окон Quest.",
+                    ),
                 );
             }
         });
         card(ui, |ui| {
-            title(ui, "Другие приложения Quest • scrcpy");
+            title(
+                ui,
+                tr(
+                    "Other Quest apps • scrcpy",
+                    "Другие приложения Quest • scrcpy",
+                ),
+            );
             label(
                 ui,
-                "Только для своего устройства, уже подключённого по беспроводному ADB. Введите адрес с портом из adb devices. Управление устройством отключено.",
+                tr(
+                    "Use only your own device already connected via wireless ADB. Enter the address and port from adb devices. Remote control is disabled.",
+                    "Только для своего устройства, уже подключённого по беспроводному ADB. Введите адрес с портом из adb devices. Управление устройством отключено.",
+                ),
             );
             file_row(ui, &mut self.prefs.tools.scrcpy, "scrcpy", "scrcpy.exe");
             ui.horizontal(|ui| {
                 ui.add(
                     egui::TextEdit::singleline(&mut self.wireless)
-                        .hint_text("IP:порт или серийный номер")
+                        .hint_text(tr("IP:port or serial number", "IP:порт или серийный номер"))
                         .desired_width(240.),
                 );
                 if self.scrcpy.is_none() {
-                    if action(ui, "Открыть", GREEN) {
+                    if action(ui, tr("Open", "Открыть"), GREEN) {
                         match tools::cast(&self.prefs.tools.scrcpy, &self.wireless) {
                             Ok(c) => {
                                 self.scrcpy = Some(c);
@@ -884,7 +1007,7 @@ impl Desk {
                             Err(e) => self.notice = e.to_string(),
                         }
                     }
-                } else if action(ui, "Остановить", CORAL) {
+                } else if action(ui, tr("Stop", "Остановить"), CORAL) {
                     self.stop_scrcpy()
                 }
             });
@@ -912,15 +1035,19 @@ impl Desk {
         self.pending = Pending::None;
         anyhow::ensure!(
             !self.active() && !self.overlay.as_ref().is_some_and(Overlay::running),
-            "Сначала остановите показ или вкладку OpenVR"
+            tr(
+                "Stop sharing or close the OpenVR tab first",
+                "Сначала остановите показ или вкладку OpenVR"
+            )
         );
         let vr = crate::pcvr::runtime::detect()?;
         vr.ready()?;
-        let lan = self
-            .interfaces
-            .get(self.nic)
-            .cloned()
-            .ok_or_else(|| anyhow::anyhow!("Выберите адаптер локальной сети"))?;
+        let lan = self.interfaces.get(self.nic).cloned().ok_or_else(|| {
+            anyhow::anyhow!(tr(
+                "Select a local network adapter",
+                "Выберите адаптер локальной сети"
+            ))
+        })?;
         self.input = false;
         self.notice.clear();
         self.history.clear();
@@ -951,10 +1078,11 @@ impl Desk {
         let before = (self.prefs.pcvr_rate, self.prefs.pcvr_auto);
         let p = &mut self.prefs;
         ui.horizontal_wrapped(|ui| {
-            title(ui, "Видео SteamVR");
+            title(ui, tr("SteamVR video", "Видео SteamVR"));
             label(
                 ui,
-                format!(
+                trf!(
+                    "{} × {} per eye   •   {} Hz",
                     "{} × {} на глаз   •   {} Гц",
                     orbit_pcvr::WIDTH / 2,
                     orbit_pcvr::HEIGHT,
@@ -969,23 +1097,33 @@ impl Desk {
                 ui.selectable_value(&mut p.pcvr_hevc, false, "H.264");
             });
             if active {
-                label(ui, "Кодек можно сменить до подключения.");
+                label(
+                    ui,
+                    tr(
+                        "Select a codec before connecting.",
+                        "Кодек можно сменить до подключения.",
+                    ),
+                );
             }
         });
         let max = orbit_pcvr::rate_limit(p.pcvr_hevc);
         p.pcvr_rate = p.pcvr_rate.clamp(orbit_pcvr::MIN_MBPS, max);
         ui.horizontal_wrapped(|ui| {
-            ui.label("Лимит");
+            ui.label(tr("Limit", "Лимит"));
             ui.add(
-                egui::Slider::new(&mut p.pcvr_rate, orbit_pcvr::MIN_MBPS..=max).suffix(" Мбит/с"),
+                egui::Slider::new(&mut p.pcvr_rate, orbit_pcvr::MIN_MBPS..=max)
+                    .suffix(tr(" Mbps", " Мбит/с")),
             );
-            ui.checkbox(&mut p.pcvr_auto, "Адаптировать к Wi-Fi");
+            ui.checkbox(
+                &mut p.pcvr_auto,
+                tr("Adapt to Wi-Fi", "Адаптировать к Wi-Fi"),
+            );
         });
         ui.horizontal_wrapped(|ui| {
             for (name, target) in [
-                ("Экономный", 70),
-                ("Чёткий", orbit_pcvr::BALANCED_MBPS),
-                ("Максимум", max),
+                (tr("Saver", "Экономный"), 70),
+                (tr("Clear", "Чёткий"), orbit_pcvr::BALANCED_MBPS),
+                (tr("Max", "Максимум"), max),
             ] {
                 if ui
                     .selectable_label(p.pcvr_rate == target, format!("{name}  {target}"))
@@ -994,10 +1132,10 @@ impl Desk {
                     p.pcvr_rate = target;
                 }
             }
-            if ui.button("Сохранить").clicked() {
+            if ui.button(tr("Save", "Сохранить")).clicked() {
                 self.notice = p
                     .save()
-                    .map(|_| "Настройки OrbitDesk сохранены".into())
+                    .map(|_| tr("OrbitDesk settings saved", "Настройки OrbitDesk сохранены").into())
                     .unwrap_or_else(|e| e.to_string());
             }
         });
@@ -1013,9 +1151,17 @@ impl Desk {
         card(ui, |ui| {
             let previous = self.prefs.emulate_touch;
             ui.horizontal_wrapped(|ui| {
-                title(ui, "Свободные руки");
-                ui.selectable_value(&mut self.prefs.emulate_touch, false, "Руки SteamVR");
-                ui.selectable_value(&mut self.prefs.emulate_touch, true, "Имитация Touch");
+                title(ui, tr("Hand tracking", "Свободные руки"));
+                ui.selectable_value(
+                    &mut self.prefs.emulate_touch,
+                    false,
+                    tr("SteamVR hands", "Руки SteamVR"),
+                );
+                ui.selectable_value(
+                    &mut self.prefs.emulate_touch,
+                    true,
+                    tr("Emulate Touch", "Имитация Touch"),
+                );
             });
             if previous != self.prefs.emulate_touch {
                 if let Some(h) = &self.host {
@@ -1028,9 +1174,15 @@ impl Desk {
             label(
                 ui,
                 if self.prefs.emulate_touch {
-                    "Для игр с кнопками и стиками. Свободные руки работают как контроллеры Touch."
+                    tr(
+                        "For games that use buttons and sticks. Your hands act as Touch controllers.",
+                        "Для игр с кнопками и стиками. Свободные руки работают как контроллеры Touch.",
+                    )
                 } else {
-                    "Покажите ладони до запуска игры. Для подстройки соедините большой палец с мизинцем справа на 1 с."
+                    tr(
+                        "Show both palms before starting a game. For calibration, pinch your right thumb and pinky for 1 s.",
+                        "Покажите ладони до запуска игры. Для подстройки соедините большой палец с мизинцем справа на 1 с.",
+                    )
                 },
             );
         });
@@ -1042,12 +1194,21 @@ impl Desk {
             .is_ok_and(|rt| rt.openxr_valve == Some(false))
         {
             ui.horizontal_wrapped(|ui| {
-                ui.colored_label(PEACH, "Для OpenXR выбрана другая среда.");
+                ui.colored_label(
+                    PEACH,
+                    tr(
+                        "A different OpenXR runtime is selected.",
+                        "Для OpenXR выбрана другая среда.",
+                    ),
+                );
                 label(
                     ui,
-                    "Выбор среды важен для игр OpenXR. В Maestro используется SteamVR Input.",
+                    tr(
+                        "The runtime matters for OpenXR games. Maestro uses SteamVR Input.",
+                        "Выбор среды важен для игр OpenXR. В Maestro используется SteamVR Input.",
+                    ),
                 );
-                if ui.small_button("Проверить").clicked() {
+                if ui.small_button(tr("Check", "Проверить")).clicked() {
                     self.check_vr();
                 }
             });
@@ -1055,16 +1216,25 @@ impl Desk {
         if pcvr {
             self.stats(ui);
             card(ui, |ui| {
-                title(ui, "Touch и руки");
+                title(ui, tr("Touch and hands", "Touch и руки"));
                 label(
                     ui,
-                    "Отложите Touch и раскройте ладони. Сведите большой палец с указательным для курка, со средним для хвата.",
+                    tr(
+                        "Put Touch down and open your palms. Pinch your index finger for trigger or middle finger for grip.",
+                        "Отложите Touch и раскройте ладони. Сведите большой палец с указательным для курка, со средним для хвата.",
+                    ),
                 );
                 label(
                     ui,
-                    "Левый мизинец или кнопка меню открывает и закрывает SteamVR. Удержание 1 с возвращает к мониторам. В режиме «Имитация Touch» безымянный даёт A/X, с движением — стик, правый мизинец коротко — B. Для положения и поворота кистей удерживайте щипок с правым мизинцем 1 с.",
+                    tr(
+                        "Pinch your left pinky or press Menu to toggle the SteamVR dashboard. Hold for 1 s to return to your monitors. In Emulate Touch, pinch your ring finger for A/X, move it for stick input, or tap your right pinky for B. Hold the right pinky pinch for 1 s to align hands and wrists.",
+                        "Левый мизинец или кнопка меню открывает и закрывает SteamVR. Удержание 1 с возвращает к мониторам. В режиме «Имитация Touch» безымянный даёт A/X, с движением — стик, правый мизинец коротко — B. Для положения и поворота кистей удерживайте щипок с правым мизинцем 1 с.",
+                    ),
                 );
-                if ui.button("Повторить запуск SteamVR").clicked() {
+                if ui
+                    .button(tr("Retry SteamVR", "Повторить запуск SteamVR"))
+                    .clicked()
+                {
                     self.notice = tools::steamvr()
                         .err()
                         .map(|e| e.to_string())
@@ -1074,8 +1244,11 @@ impl Desk {
         } else {
             card(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    title(ui, "Только SteamVR");
-                    if ui.small_button("Обновить статус").clicked() {
+                    title(ui, tr("SteamVR only", "Только SteamVR"));
+                    if ui
+                        .small_button(tr("Refresh status", "Обновить статус"))
+                        .clicked()
+                    {
                         self.check_vr();
                     }
                 });
@@ -1088,18 +1261,28 @@ impl Desk {
                     Ok(vr) => {
                         can_start = vr.ready().is_ok();
                         if can_start {
-                            ui.colored_label(GREEN, "Драйвер OrbitDesk зарегистрирован в SteamVR");
+                            ui.colored_label(
+                                GREEN,
+                                tr(
+                                    "OrbitDesk driver registered in SteamVR",
+                                    "Драйвер OrbitDesk зарегистрирован в SteamVR",
+                                ),
+                            );
                         } else if let Err(e) = vr.ready() {
                             ui.colored_label(PEACH, e.to_string());
                         }
                         if !vr.installed && vr.present() && !vr.different && !active && !overlay {
-                            if action(ui, "Добавить драйвер", GREEN) {
-                                self.notice=vr.register(true).map(|_|"Драйвер добавлен. Закройте SteamVR перед первым подключением.".into()).unwrap_or_else(|e|e.to_string());
+                            if action(ui, tr("Add driver", "Добавить драйвер"), GREEN)
+                            {
+                                self.notice=vr.register(true).map(|_|tr("Driver added. Close SteamVR before the first connection.", "Драйвер добавлен. Закройте SteamVR перед первым подключением.").into()).unwrap_or_else(|e|e.to_string());
                                 self.check_vr();
                             }
                             label(
                                 ui,
-                                "Драйвер будет загружаться вместе со SteamVR. Удалить его можно ниже.",
+                                tr(
+                                    "SteamVR will load this driver at startup. You can unregister it below.",
+                                    "Драйвер будет загружаться вместе со SteamVR. Удалить его можно ниже.",
+                                ),
                             );
                         }
                     }
@@ -1107,11 +1290,17 @@ impl Desk {
                 ui.add_space(5.);
                 label(
                     ui,
-                    "Здесь можно подключиться без доступа к рабочему столу. Для смены режимов выберите «Главная» слева.",
+                    tr(
+                        "Connect here without desktop access. Choose Home on the left to switch between modes.",
+                        "Здесь можно подключиться без доступа к рабочему столу. Для смены режимов выберите «Главная» слева.",
+                    ),
                 );
                 label(
                     ui,
-                    "После подтверждения на ПК и в Quest SteamVR откроется автоматически.",
+                    tr(
+                        "SteamVR will start after approval on the PC and in Quest.",
+                        "После подтверждения на ПК и в Quest SteamVR откроется автоматически.",
+                    ),
                 );
                 ui.add_space(7.);
                 ui.add_enabled_ui(!active && !overlay, |ui| {
@@ -1122,7 +1311,9 @@ impl Desk {
                                 self.interfaces
                                     .get(self.nic)
                                     .map(|i| format!("{}   •   {}", i.ip, i.name))
-                                    .unwrap_or("Нет локального IPv4".into()),
+                                    .unwrap_or(
+                                        tr("No local IPv4 address", "Нет локального IPv4").into(),
+                                    ),
                             )
                             .show_ui(ui, |ui| {
                                 for (i, net) in self.interfaces.iter().enumerate() {
@@ -1133,11 +1324,11 @@ impl Desk {
                                     );
                                 }
                             });
-                        ui.checkbox(&mut self.prefs.audio, "Звук ПК");
+                        ui.checkbox(&mut self.prefs.audio, tr("PC audio", "Звук ПК"));
                     });
                     ui.add_space(5.);
                     ui.add_enabled_ui(can_start, |ui| {
-                        if action(ui, "Только SteamVR", GREEN) {
+                        if action(ui, tr("SteamVR only", "Только SteamVR"), GREEN) {
                             self.request_steam();
                         }
                     });
@@ -1145,16 +1336,25 @@ impl Desk {
                 if active || overlay {
                     ui.colored_label(
                         PEACH,
-                        "Для перехода из рабочего стола в SteamVR откройте главную страницу.",
+                        tr(
+                            "To switch from Desktop to SteamVR, open Home.",
+                            "Для перехода из рабочего стола в SteamVR откройте главную страницу.",
+                        ),
                     );
                 }
             });
         }
         card(ui, |ui| {
-            title(ui, "Рабочий стол внутри SteamVR");
+            title(
+                ui,
+                tr("Desktop inside SteamVR", "Рабочий стол внутри SteamVR"),
+            );
             label(
                 ui,
-                "Откройте вкладку после подключения шлема. Можно показать монитор поверх игры и включить мышь отдельно.",
+                tr(
+                    "Open this tab after connecting your headset. View a monitor over your game and enable the mouse separately.",
+                    "Откройте вкладку после подключения шлема. Можно показать монитор поверх игры и включить мышь отдельно.",
+                ),
             );
             file_row(ui, &mut self.prefs.tools.openvr, "OpenVR", "openvr_api.dll");
             let running = self.overlay.as_ref().is_some_and(Overlay::running);
@@ -1165,13 +1365,19 @@ impl Desk {
                         ui.selectable_value(&mut self.vr_monitor, i, &m.label);
                     }
                 });
-                ui.checkbox(&mut self.vr_input, "Управлять мышью с контроллера SteamVR");
+                ui.checkbox(
+                    &mut self.vr_input,
+                    tr(
+                        "Control the mouse with a SteamVR controller",
+                        "Управлять мышью с контроллера SteamVR",
+                    ),
+                );
             });
             if let Some(overlay) = &self.overlay {
                 ui.colored_label(PEACH, overlay.note.lock().clone());
             }
             if running {
-                if action(ui, "Закрыть вкладку", CORAL)
+                if action(ui, tr("Close tab", "Закрыть вкладку"), CORAL)
                     && let Some(overlay) = &self.overlay
                 {
                     overlay.shutdown();
@@ -1179,10 +1385,13 @@ impl Desk {
             } else if active && !pcvr {
                 label(
                     ui,
-                    "В шлеме нажмите B или Y, затем SteamVR. Если кнопки нет, остановите показ и нажмите «Подключить Quest».",
+                    tr(
+                        "Press B or Y in the headset and select SteamVR. If it is missing, stop sharing and click “Connect Quest”.",
+                        "В шлеме нажмите B или Y, затем SteamVR. Если кнопки нет, остановите показ и нажмите «Подключить Quest».",
+                    ),
                 );
             } else if let Some(source) = monitors.get(self.vr_monitor)
-                && action(ui, "Запустить вкладку", GREEN)
+                && action(ui, tr("Open tab", "Запустить вкладку"), GREEN)
             {
                 match Overlay::start(
                     self.prefs.tools.openvr.clone(),
@@ -1202,21 +1411,21 @@ impl Desk {
         });
         if !active && !overlay {
             card(ui, |ui| {
-                ui.collapsing("Другие подключения и управление драйвером",|ui|{
-                    label(ui,"Для Steam Link или ALVR сначала подключите шлем в соответствующем приложении.");
+                ui.collapsing(tr("Other connections and driver settings", "Другие подключения и управление драйвером"),|ui|{
+                    label(ui,tr("For Steam Link or ALVR, first connect your headset in that app.", "Для Steam Link или ALVR сначала подключите шлем в соответствующем приложении."));
                     file_row(ui,&mut self.prefs.tools.alvr,"ALVR","*.exe");
                     ui.horizontal_wrapped(|ui|{
-                        if ui.button("Открыть ALVR").clicked(){
-                            self.notice=tools::alvr(&self.prefs.tools.alvr).map(|_|"ALVR запущен".into()).unwrap_or_else(|e|e.to_string());
+                        if ui.button(tr("Open ALVR", "Открыть ALVR")).clicked(){
+                            self.notice=tools::alvr(&self.prefs.tools.alvr).map(|_|tr("ALVR started", "ALVR запущен").into()).unwrap_or_else(|e|e.to_string());
                         }
-                        if ui.button("Открыть SteamVR").clicked(){
-                            self.notice=tools::steamvr().map(|_|"Запрос отправлен Steam".into()).unwrap_or_else(|e|e.to_string());
+                        if ui.button(tr("Open SteamVR", "Открыть SteamVR")).clicked(){
+                            self.notice=tools::steamvr().map(|_|tr("Request sent to Steam", "Запрос отправлен Steam").into()).unwrap_or_else(|e|e.to_string());
                         }
                     });
                     if let Ok(vr)=self.vr_runtime.clone() && vr.installed {
-                        label(ui,format!("Драйвер   •   {}",vr.package.display()));
-                        if ui.button("Снять регистрацию OrbitDesk в SteamVR").clicked(){
-                            self.notice=vr.register(false).map(|_|"Регистрация снята. Изменения вступят в силу при перезапуске SteamVR.".into()).unwrap_or_else(|e|e.to_string());
+                        label(ui,trf!("Driver   •   {}", "Драйвер   •   {}",vr.package.display()));
+                        if ui.button(tr("Unregister OrbitDesk from SteamVR", "Снять регистрацию OrbitDesk в SteamVR")).clicked(){
+                            self.notice=vr.register(false).map(|_|tr("Driver unregistered. Restart SteamVR to apply the change.", "Регистрация снята. Изменения вступят в силу при перезапуске SteamVR.").into()).unwrap_or_else(|e|e.to_string());
                             self.check_vr();
                         }
                     }
@@ -1231,7 +1440,7 @@ impl Desk {
         ctx.show_viewport_immediate(
             egui::ViewportId::from_hash_of("mirror-window"),
             egui::ViewportBuilder::default()
-                .with_title("OrbitDesk • Вид из шлема")
+                .with_title(tr("OrbitDesk • Headset view", "OrbitDesk • Вид из шлема"))
                 .with_inner_size([840., 540.]),
             |ctx, _| {
                 if ctx.input(|i| i.viewport().close_requested()) {
@@ -1245,7 +1454,7 @@ impl Desk {
                                 let size = fit(t.size_vec2(), ui.available_size());
                                 ui.add(egui::Image::new(t).fit_to_exact_size(size));
                             } else {
-                                ui.label("Трансляция приостановлена");
+                                ui.label(tr("Stream paused", "Трансляция приостановлена"));
                             }
                         });
                     });
@@ -1258,7 +1467,7 @@ fn fit(texture: egui::Vec2, max: egui::Vec2) -> egui::Vec2 {
 }
 fn file_row(ui: &mut Ui, path: &mut PathBuf, text: &str, filter: &str) {
     ui.horizontal_wrapped(|ui| {
-        if ui.button(format!("Выбрать {text}")).clicked()
+        if ui.button(trf!("Choose {text}", "Выбрать {text}")).clicked()
             && let Some(file) = tools::select(text, filter)
         {
             *path = file;
@@ -1266,7 +1475,7 @@ fn file_row(ui: &mut Ui, path: &mut PathBuf, text: &str, filter: &str) {
         let label = path
             .file_name()
             .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_else(|| "Файл не выбран".into());
+            .unwrap_or_else(|| tr("No file selected", "Файл не выбран").into());
         ui.label(RichText::new(label).color(SUB))
             .on_hover_text(path.display().to_string());
     });
@@ -1287,9 +1496,11 @@ impl eframe::App for Desk {
         {
             self.scrcpy = None;
             if !status.success() {
-                self.notice =
-                    "scrcpy завершился с ошибкой. Сверьте адрес с adb devices и проверьте доступ."
-                        .into();
+                self.notice = tr(
+                    "scrcpy failed. Check the address in adb devices and verify access.",
+                    "scrcpy завершился с ошибкой. Сверьте адрес с adb devices и проверьте доступ.",
+                )
+                .into();
             }
         }
         let mut pairing = false;

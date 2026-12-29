@@ -6,7 +6,7 @@ For a ready-to-run build, download the **Windows** ZIP from [Releases](https://g
 
 ## Toolchain
 
-| Component | Configuration used for 0.6.4 |
+| Component | Configuration used for 0.6.5 |
 |---|---|
 | Host | Windows x64, PowerShell 7, Git |
 | Native tools | Visual Studio Build Tools with **Desktop development with C++**, MSVC x64 and a recent Windows SDK |
@@ -17,7 +17,7 @@ For a ready-to-run build, download the **Windows** ZIP from [Releases](https://g
 Run the following in a fresh x64 PowerShell 7 session. If starting with an extracted source ZIP, skip the clone and enter the directory containing `Cargo.toml`. If a custom Android SDK is already configured, keep its actual path.
 
 ```powershell
-git clone --branch v0.6.4 https://github.com/Aragam113/OrbitDesk.git
+git clone --branch v0.6.5 https://github.com/Aragam113/OrbitDesk.git
 Set-Location OrbitDesk
 $env:RUSTUP_TOOLCHAIN = '1.98.1-x86_64-pc-windows-msvc'
 rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --component rustfmt --component clippy
@@ -53,7 +53,7 @@ The public build remaps local Rust source paths, signs the unified Quest APK, bu
 | Output | Contents |
 |---|---|
 | `dist\OrbitDesk.exe` | Desktop host, Cast receiver and USB installer |
-| `dist\OrbitDesk-Quest.apk` | `local.orbitdesk.quest`, version code 20, ARM64, minimum API 29, target 34 |
+| `dist\OrbitDesk-Quest.apk` | `local.orbitdesk.quest`, version code 21, ARM64, minimum API 29, target 34 |
 | `dist\orbitdesk\` | OpenVR DLL, manifest, input bindings and settings. Keep the directory intact. |
 | `dist\SHA256SUMS.txt` | Checksums relative to `dist` for the installed payload |
 | `dist\packages\` | Windows and source ZIPs, standalone APK, download checksums and a local combined archive |

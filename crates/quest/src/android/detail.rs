@@ -3,6 +3,7 @@
 use super::{Eye, Renderer, Room, Session, Video, xr};
 use anyhow::{Context, Result};
 use orbit_space::{Curve, Plane};
+use orbit_wire::language::tr;
 use std::num::NonZeroU32;
 
 pub enum Layer<'a> {
@@ -76,7 +77,11 @@ impl Detail {
         if plane.curve != Curve::Flat && !self.cylinders {
             return Ok(None);
         }
-        let panel = &room.manifest.as_ref().context("Нет экрана")?.panels[id];
+        let panel = &room
+            .manifest
+            .as_ref()
+            .context(tr("Missing screen", "Нет экрана"))?
+            .panels[id];
         let (w, h) = (panel.width as u32, panel.height as u32);
         if w > self.caps.max_swapchain_image_width
             || h > self.caps.max_swapchain_image_height
@@ -114,7 +119,7 @@ impl Detail {
         let index = canvas.handle.acquire_image()? as usize;
         canvas.handle.wait_image(xr::Duration::INFINITE)?;
         let result = NonZeroU32::new(canvas.images[index])
-            .context("Нет изображения OpenXR")
+            .context(tr("Missing OpenXR image", "Нет изображения OpenXR"))
             .and_then(|image| {
                 renderer.detail(
                     room,

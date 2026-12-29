@@ -20,6 +20,8 @@ use ndk::{
     native_window::NativeWindow,
     surface_texture::SurfaceTexture,
 };
+use orbit_wire::language::tr;
+use orbit_wire::trf;
 use orbit_wire::{Client, MAX_VIDEO, Panel};
 use std::{
     sync::{
@@ -73,7 +75,10 @@ impl Audio {
             stream.channel_count() == 2
                 && stream.sample_rate() == 48_000
                 && stream.format() == AudioFormat::PCM_I16,
-            "Неподдерживаемый формат AAudio"
+            tr(
+                "Unsupported AAudio format",
+                "Неподдерживаемый формат AAudio"
+            )
         );
         stream.request_start()?;
         Ok(Self { stream })
@@ -136,10 +141,13 @@ impl Video {
         let surface = unsafe {
             SurfaceTexture::from_surface_texture(env.get_native_interface(), java.as_obj().as_raw())
         }
-        .context("Не удалось создать SurfaceTexture")?;
+        .context(tr(
+            "Could not create SurfaceTexture",
+            "Не удалось создать SurfaceTexture",
+        ))?;
         let window = surface
             .acquire_native_window()
-            .context("Нет поверхности Android")?;
+            .context(tr("No Android surface", "Нет поверхности Android"))?;
         let stats = Arc::<Stats>::default();
         let id = panel.id;
         let worker = stats.clone();
@@ -148,7 +156,8 @@ impl Video {
             .spawn(move || {
                 if let Err(e) = decode(&shared, &panel, &worker, window) {
                     log::error!("MediaCodec {id}: {e:#}");
-                    *shared.notice.lock() = format!(
+                    *shared.notice.lock() = trf!(
+                        "Screen {} • {e}. Reduce resolution or screen count.",
                         "Экран {} • {e}. Уменьшите разрешение или число экранов.",
                         id + 1
                     );
@@ -286,7 +295,7 @@ fn start(
     };
     let codec = hardware
         .or_else(|| MediaCodec::from_decoder_type(sets.mime))
-        .context("Нет аппаратного декодера")?;
+        .context(tr("No hardware decoder", "Нет аппаратного декодера"))?;
     codec.configure(&fmt, Some(w), MediaCodecDirection::Decoder)?;
     codec.start()?;
     log::info!(
@@ -310,7 +319,10 @@ fn decode(s: &Shared, panel: &Panel, stats: &Stats, window: NativeWindow) -> Res
         let pass = decode_pass(s, panel, stats, &window, pcvr, origin, &mut watch);
         let cause = match pass {
             Ok(End::Closed) => return Ok(()),
-            Ok(End::Stalled) => anyhow::anyhow!("Декодер перестал выдавать кадры"),
+            Ok(End::Stalled) => anyhow::anyhow!(tr(
+                "Decoder stopped producing frames",
+                "Декодер перестал выдавать кадры"
+            )),
             Err(e) if pcvr && e.is::<ndk::media_error::MediaError>() => e,
             Err(e) => return Err(e),
         };
@@ -406,7 +418,7 @@ fn decode_pass(
                     missing += 1
                 }
                 if missing > 3 {
-                    bail!("В кадрах нет SPS/PPS")
+                    bail!(tr("Missing SPS/PPS in frames", "В кадрах нет SPS/PPS"))
                 }
             }
             if !pcvr {
@@ -441,7 +453,10 @@ fn decode_pass(
                     (None, &frame.data[..])
                 };
                 let n = data.len();
-                ensure!(buf.len() >= n, "Слишком большой кадр");
+                ensure!(
+                    buf.len() >= n,
+                    tr("Frame too large", "Слишком большой кадр")
+                );
                 // Only the n initialized bytes are submitted to AMediaCodec.
                 unsafe {
                     std::ptr::copy_nonoverlapping(data.as_ptr(), buf.as_mut_ptr().cast(), n);

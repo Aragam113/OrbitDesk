@@ -9,6 +9,7 @@ use anyhow::{Result, bail, ensure};
 use glam::{Mat4, Vec3};
 use glow::{self as gl, HasContext};
 use orbit_space::{Handle, Plane};
+use orbit_wire::language::tr;
 use std::{
     sync::Arc,
     time::{Duration, Instant},
@@ -38,7 +39,12 @@ fn program(g: &gl::Context, vertex: &str, fragment: &str) -> Result<gl::Program>
         Ok(p)
     }
 }
-fn target(g: &gl::Context, w: i32, h: i32, format: u32) -> Result<(gl::Framebuffer, gl::Texture)> {
+pub(super) fn target(
+    g: &gl::Context,
+    w: i32,
+    h: i32,
+    format: u32,
+) -> Result<(gl::Framebuffer, gl::Texture)> {
     unsafe {
         let fb = g.create_framebuffer().map_err(anyhow::Error::msg)?;
         let tex = g.create_texture().map_err(anyhow::Error::msg)?;
@@ -62,7 +68,7 @@ fn target(g: &gl::Context, w: i32, h: i32, format: u32) -> Result<(gl::Framebuff
         );
         ensure!(
             g.check_framebuffer_status(gl::FRAMEBUFFER) == gl::FRAMEBUFFER_COMPLETE,
-            "Неполный framebuffer"
+            tr("Incomplete framebuffer", "Неполный framebuffer")
         );
         g.bind_framebuffer(gl::FRAMEBUFFER, None);
         g.bind_texture(gl::TEXTURE_2D, None);
@@ -169,6 +175,7 @@ struct CardImage {
     state: crate::board::Card,
 }
 struct Cards {
+    language: orbit_wire::language::Language,
     gl: Arc<gl::Context>,
     ctx: egui::Context,
     painter: egui_glow::Painter,
@@ -179,6 +186,7 @@ impl Cards {
         let painter = egui_glow::Painter::new(g.clone(), "", None, false)
             .map_err(|e| anyhow::anyhow!("{e}"))?;
         Ok(Self {
+            language: orbit_wire::language::Language::current(),
             gl: g,
             painter,
             ctx: Default::default(),
@@ -187,9 +195,12 @@ impl Cards {
     }
     fn update(&mut self, states: [Option<crate::board::Card>; 3]) -> Result<()> {
         use crate::board::{HEIGHT, WIDTH};
+        let current = orbit_wire::language::Language::current();
+        let changed = current != self.language;
+        self.language = current;
         let g = &self.gl;
         for (slot, state) in self.images.iter_mut().zip(states) {
-            if slot.as_ref().map(|img| &img.state) == state.as_ref() {
+            if !changed && slot.as_ref().map(|img| &img.state) == state.as_ref() {
                 continue;
             }
             let Some(state) = state else {
@@ -403,6 +414,18 @@ impl Renderer {
                 true,
                 Some(id),
             ),
+            // The off-screen Windows test uses ordinary textures for its
+            // synthetic frames. Android decodes into external textures.
+            #[cfg(all(test, windows))]
+            Content::Video(id, v) => (
+                self.panel,
+                gl::TEXTURE_2D,
+                v.texture,
+                v.transform,
+                v.visible,
+                Some(id),
+            ),
+            #[cfg(not(all(test, windows)))]
             Content::Video(id, v) => (
                 self.video,
                 EXTERNAL,
@@ -510,7 +533,8 @@ impl Renderer {
         size: [i32; 2],
     ) -> Result<()> {
         self.hd_panel = None;
-        let mut plane = room.screens[id].ok_or_else(|| anyhow::anyhow!("Скрытый экран"))?;
+        let mut plane = room.screens[id]
+            .ok_or_else(|| anyhow::anyhow!(tr("Hidden screen", "Скрытый экран")))?;
         let original_size = plane.size;
         plane.curve = orbit_space::Curve::Flat;
         plane.pose = orbit_space::Pose::default();
@@ -526,7 +550,7 @@ impl Renderer {
         } else if let Some(c) = self.cards.as_ref().and_then(|c| c.images[id].as_ref()) {
             Content::Card(id, c.texture)
         } else {
-            bail!("Нет текстуры рабочего стола")
+            bail!(tr("Missing desktop texture", "Нет текстуры рабочего стола"))
         };
         let g = &self.gl;
         unsafe {
@@ -563,7 +587,7 @@ impl Renderer {
             g.bind_framebuffer(gl::FRAMEBUFFER, None);
             ensure!(
                 complete && g.get_error() == gl::NO_ERROR,
-                "Слой HD недоступен"
+                tr("HD layer unavailable", "Слой HD недоступен")
             );
             g.flush();
         }
@@ -631,7 +655,10 @@ impl Renderer {
             );
             ensure!(
                 g.check_framebuffer_status(gl::FRAMEBUFFER) == gl::FRAMEBUFFER_COMPLETE,
-                "Неполный framebuffer OpenXR"
+                tr(
+                    "Incomplete OpenXR framebuffer",
+                    "Неполный framebuffer OpenXR"
+                )
             );
             g.viewport(0, 0, self.w, self.h);
             g.disable(gl::SCISSOR_TEST);
